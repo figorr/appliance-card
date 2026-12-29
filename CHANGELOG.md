@@ -1,3 +1,10 @@
+# [1.3.0](https://github.com/figorr/appliance-card/compare/v1.2.0...v1.3.0) (2026-12-29)
+
+
+### Features
+
+* show start time next to the icon with a scheduling hint ([8354be3](https://github.com/figorr/appliance-card/commit/8354be38bab9b48824c0f063f9d211e9eaf4b74b))
+
 # [1.2.0](https://github.com/figorr/appliance-card/compare/v1.1.0...v1.2.0) (2026-12-29)
 
 

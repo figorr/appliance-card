@@ -10,7 +10,7 @@
  * Licencia: MIT
  */
 
-export const CARD_VERSION = "1.2.0";
+export const CARD_VERSION = "1.3.0";
 export const CARD_TAG = "appliance-card";
 export const EDITOR_TAG = "appliance-card-editor";
 
