@@ -1,0 +1,10 @@
+{
+  "name": "Appliance Card",
+  "version": "1.0.0",
+  "homeassistant": "2025.9.3",
+  "hide_default_branch": true,
+  "render_readme": true,
+  "country": [
+    "ES"
+  ]
+}

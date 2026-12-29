@@ -1,0 +1,197 @@
+# Appliance Card
+
+Tarjeta personalizada de Home Assistant para **controlar y monitorizar electrodomésticos** conectados a un enchufe inteligente (Shelly Plug S) con selector de programa, programación automática, consumos y editor de duraciones integrado. Incluye presets para **lavadora** y **lavavajillas**.
+
+- Elemento personalizado: `custom:appliance-card`
+- Un único bundle: `dist/appliance-card.js` (incluye editor visual, estilos y traducciones; los iconos son MDI estándar de Home Assistant)
+- Sin dependencias externas en tiempo de ejecución
+- Idiomas: español, inglés y catalán (detección automática desde Home Assistant)
+
+| Claro | Oscuro |
+| --- | --- |
+| ![Vista clara](docs/preview-light.png) | ![Vista oscura](docs/preview-dark.png) |
+
+| Editor de duraciones | Lavavajillas programada (Horas) | Editor visual |
+| --- | --- | --- |
+| ![Duraciones](docs/preview-durations.png) | ![Programada](docs/preview-scheduled.png) | ![Editor](docs/preview-editor.png) |
+
+## Características
+
+- **Cabecera** con logo degradado, título, subtítulo `Programa · duración` y píldora de estado (En marcha, Programada, En pausa, Apagada, No disponible).
+- **Gauge central** con cuenta atrás del temporizador restante (actualización cada segundo) y estados alternativos:
+  - En marcha: tiempo restante y hora de fin (hoy/mañana).
+  - Programada: mejor hora (Hoy / Mañana) o próxima hora fija (Horas), calculando si es hoy o mañana.
+  - En pausa: tiempo restante congelado.
+  - Apagada: duración del programa seleccionado.
+- **Selector de programa** segmentado con la duración de cada programa y una **píldora «Editar»** (icono de lápiz) que abre el editor de duraciones.
+- **Editor de duraciones integrado**:
+  - Se abre en un panel superpuesto dentro de la propia tarjeta, sin salir del dashboard.
+  - Una fila por programa (`Normal`, `Express`, ...) con dos steppers: minutos (`− / +` de 1 en 1) y segundos (`− / +` de 5 en 5), además de edición numérica directa.
+  - Los valores se ajustan automáticamente a los atributos `min`, `max` y `step` reales de cada `input_number`.
+  - **Guardar** escribe únicamente las entidades modificadas con `input_number.set_value`; **Cancelar**, el fondo o `Escape` cierran descartando los cambios.
+  - Los cambios afectan a los próximos inicios o selecciones de programa; el temporizador en curso no se modifica.
+  - Mientras el panel está abierto, la tarjeta no se vuelve a renderizar aunque `hass` cambie: se conservan el foco y los valores en edición.
+  - Se puede ocultar con `show_durations: false`.
+- **Control del enchufe**: tile con estado, potencia instantánea y mini-interruptor; llamada optimista con `switch.turn_on` / `switch.turn_off`.
+- **Botón SwitchBot opcional** (`entities.boton`): una pulsación por toque que llama a `switch.turn_on` y **se ilumina temporalmente** (~2,5 s) al pulsarlo. Si no se asigna entidad, el botón no aparece; si la entidad no está disponible, queda deshabilitado.
+- **Programación**: tres tiles independientes para `Hoy` (mejor hora), `Mañana` (mejor hora) y `Horas` (hora fija) que activan/desactivan sus `input_boolean`, más una fila **Hora ON** que muestra el `input_datetime` y abre el diálogo nativo de Home Assistant (`hass-more-info`).
+- **Consumo**: métricas 2×2 (potencia, consumo diario, consumo mensual y ciclos del mes) con apertura del historial al pulsar.
+- **Actualización optimista** con timeout de seguridad (8 s), aviso descartable si falla una llamada (9 s) y confirmación «Duraciones guardadas» (2,6 s).
+- **Diseño responsive** con *container queries* y soporte de tema claro/oscuro mediante las variables de Home Assistant.
+- **Editor visual**: tipo de electrodoméstico, título, icono, idioma, secciones visibles y todas las entidades agrupadas y plegables con autocompletado, estado actual y botón de restablecer.
+
+## Instalación
+
+### HACS (repositorio personalizado)
+
+1. En Home Assistant, abre **HACS → ⋮ → Repositorios personalizados**.
+2. Añade `https://github.com/figorr/appliance-card` como **Lovelace** (Panel / Dashboard).
+3. Busca **Appliance Card**, instálala y recarga la interfaz.
+4. Añade la tarjeta a tu dashboard (HACS registra el recurso automáticamente).
+
+### Manual
+
+1. Copia `dist/appliance-card.js` a `/config/www/appliance-card/`.
+2. En **Ajustes → Paneles → Recursos**, añade:
+   - URL: `/local/appliance-card/appliance-card.js?v=1`
+   - Tipo: **JavaScript moderno (módulo)**
+3. Recarga la interfaz (Ctrl/Cmd + Mayús + R).
+4. Añade la tarjeta con `type: custom:appliance-card`.
+
+## Uso
+
+Configuración mínima (preset `lavadora` por defecto):
+
+```yaml
+type: custom:appliance-card
+```
+
+Lavavajillas:
+
+```yaml
+type: custom:appliance-card
+preset: lavavajillas
+```
+
+Con el botón SwitchBot asignado también al lavavajillas:
+
+```yaml
+type: custom:appliance-card
+preset: lavavajillas
+entities:
+  boton: switch.boton_lavavajillas
+```
+
+Personalizado (sin valores por defecto; todas las entidades son explícitas):
+
+```yaml
+type: custom:appliance-card
+preset: custom
+title: Secadora
+icon: mdi:tumble-dryer
+entities:
+  power: switch.secadora
+  timer: timer.secadora_tiempo
+  programa: input_select.secadora_programa
+  duracion_normal_min: input_number.secadora_normal_duracion_min
+  duracion_normal_seg: input_number.secadora_normal_duracion_seg
+```
+
+## Opciones
+
+| Opción | Tipo | Por defecto | Descripción |
+| --- | --- | --- | --- |
+| `preset` | `lavadora` \| `lavavajillas` \| `custom` | `lavadora` | Rellena las entidades con los IDs de tu instalación. `custom` no aplica valores por defecto. |
+| `title` | string | nombre del preset | Título de la cabecera. |
+| `icon` | string | icono del preset | Icono MDI, por ejemplo `mdi:washing-machine`. |
+| `language` | `auto` \| `es` \| `en` \| `ca` | `auto` | Idioma. `auto` sigue el idioma de Home Assistant. |
+| `show_programs` | boolean | `true` | Muestra el selector de programa y las duraciones. |
+| `show_durations` | boolean | `true` | Muestra la píldora **Editar** y permite abrir el editor de duraciones. |
+| `show_controls` | boolean | `true` | Muestra los tiles de enchufe y botón. |
+| `show_schedule` | boolean | `true` | Muestra la programación (Hoy / Mañana / Horas y Hora ON). |
+| `show_energy` | boolean | `true` | Muestra las métricas de consumo. |
+| `entities` | objeto | según preset | Sobrescribe cualquier entidad del preset. Un valor vacío (`""`) desactiva esa función. |
+
+### Entidades
+
+| Clave | Dominio | Prefijo `lavadora` | Prefijo `lavavajillas` | Uso |
+| --- | --- | --- | --- | --- |
+| `power` | `switch` | `switch.lavadora` | `switch.lavavajillas` | Enchufe Shelly Plug S. |
+| `boton` | `switch` | `switch.boton_lavadora` | *(vacío)* | Botón SwitchBot opcional. |
+| `timer` | `timer` | `timer.lavadora_tiempo` | `timer.lavavajillas_tiempo` | Temporizador del ciclo. |
+| `programa` | `input_select` | `input_select.lavadora_programa` | `input_select.lavavajillas_programa` | Selector de programa. |
+| `auto_hoy` | `input_boolean` | `input_boolean.lavadora_auto_hoy` | `input_boolean.lavavajillas_auto_hoy` | Programación mejor hora hoy. |
+| `auto_manana` | `input_boolean` | `input_boolean.lavadora_auto_manana` | `input_boolean.lavavajillas_auto_manana` | Programación mejor hora mañana. |
+| `auto_horas` | `input_boolean` | `input_boolean.lavadora_horas` | `input_boolean.lavavajillas_horas` | Programación a hora fija. |
+| `hora` | `input_datetime` | `input_datetime.lavadora_horas` | `input_datetime.lavavajillas_horas` | Hora ON para el modo Horas. |
+| `potencia` | `sensor` | `sensor.lavadora_power` | `sensor.lavavajillas_power` | Potencia instantánea (W). |
+| `consumo_hoy` | `sensor` | `sensor.lavadora_consumo_diario` | `sensor.lavavajillas_consumo_diario` | Consumo diario (kWh). |
+| `consumo_mes` | `sensor` | `sensor.lavadora_consumo_mensual` | `sensor.lavavajillas_consumo_mensual` | Consumo mensual (kWh). |
+| `ciclos_mes` | `counter` | `counter.numero_lavadoras_mes` | `counter.numero_lavavajillas_mes` | Ciclos del mes. |
+| `duracion_<programa>_min` | `input_number` | `input_number.lavadora_<programa>_duracion_min` | `input_number.lavavajillas_<programa>_duracion_min` | Minutos del programa. |
+| `duracion_<programa>_seg` | `input_number` | `input_number.lavadora_<programa>_duracion_seg` | `input_number.lavavajillas_<programa>_duracion_seg` | Segundos del programa. |
+
+Los presets incluyen `normal` y `express` como programas con duración editable. Si tu `input_select` tiene más opciones, añade las claves `duracion_<slug>_min` y `duracion_<slug>_seg` en `entities:` (el editor las muestra en el grupo **Otros programas**); el `<slug>` se calcula pasando el nombre de la opción a minúsculas, sin acentos y con `_` en lugar de espacios.
+
+### Cómo funciona
+
+- La tarjeta **no modifica** automatizaciones ni flujos de Node-RED: solo lee el estado de las entidades existentes y llama a servicios estándar de Home Assistant (`switch.turn_on` / `turn_off`, `input_select.select_option`, `input_boolean.turn_on` / `turn_off` e `input_number.set_value`).
+- La exclusividad entre `Hoy`, `Mañana` y `Horas`, el cálculo de la mejor hora y el apagado del botón SwitchBot siguen gestionándose en tus automatizaciones o en Node-RED.
+- Los tiles de programación envían `turn_on` o `turn_off` según su estado actual; si tu automatización cambia los otros modos, la tarjeta reflejará el estado real en cuanto Home Assistant lo publique.
+- El estado del botón SwitchBot se considera disponible mientras la entidad exista y no esté `unavailable`/`unknown` (los `switch` de plantilla suelen permanecer en `off`; por eso el brillo al pulsarlo es local).
+- La edición de duraciones escribe los `input_number`; tus flujos existentes ya los leen al iniciar o seleccionar un programa.
+
+## Editor visual
+
+El editor visual permite configurar todo sin tocar YAML:
+
+- **Tipo de electrodoméstico**: al cambiar a `custom` se conservan las entidades resueltas actuales; al volver a un preset se restablecen sus valores.
+- **Apariencia**: título, icono e idioma (el editor se reconstruye al cambiar de idioma).
+- **Secciones visibles**: interruptores para `show_programs`, `show_durations`, `show_controls`, `show_schedule` y `show_energy`.
+- **Entidades**: grupos plegables (Principal, Programa y duraciones, Programación, Consumo y uso, Otros programas) con sugerencias del dominio, estado actual de la entidad, aviso si no existe y valor por defecto del preset.
+- **Restablecer entidades del preset**: elimina el bloque `entities:` para volver a los valores del preset.
+
+## Desarrollo
+
+Requisitos: Node.js 22+.
+
+```bash
+npm install
+npm run build      # genera dist/appliance-card.js
+npm run lint       # ESLint 9
+npm test           # tests unitarios con node --test
+npm run dev        # banco de pruebas en http://127.0.0.1:8765/dev/
+```
+
+El banco de pruebas (`dev/index.html` + `dev/harness.js`) simula Home Assistant y `<ha-icon>` con los iconos de `dev/icons.json` (se regeneran con `node scripts/fetch-dev-icons.mjs`). Ejecuta `npm run build` antes de abrir el servidor de desarrollo. Parámetros útiles:
+
+- `scenario`: `running`, `paused`, `off`, `scheduled_hoy`, `scheduled_manana`, `scheduled_horas`, `scheduled_horas_late`, `unavailable`, `error`, `empty`.
+- `preset`: `lavadora`, `lavavajillas`, `custom`.
+- `theme`: `light`, `dark`; `lang`: `es`, `en`, `ca`.
+- `view=editor` muestra el editor visual; `edit=1` abre el editor de duraciones; `live=1` simula actualizaciones constantes de `hass`; `hide=programs,controls,...` oculta secciones.
+
+Estructura del proyecto:
+
+```text
+src/
+  appliance-card.js          tarjeta (custom:appliance-card)
+  appliance-card-editor.js   editor visual (appliance-card-editor)
+  config.js                  normalización de configuración y presets
+  constants.js               presets, entidades, tiempos y versiones
+  format.js                  formato de números, duraciones y fechas
+  logic.js                   modelo de vista, temporizador, duraciones y programación
+  translations.js            carga de idiomas y helper t()
+  translations/{es,en,ca}.json
+  styles.js                  CSS de la tarjeta y del editor
+tests/                       tests unitarios (config, format, logic, translations)
+dev/                         banco de pruebas local
+scripts/                     servidor de desarrollo, iconos y versión
+```
+
+## Publicación
+
+Cada push a `main` ejecuta ESLint, tests y build (workflow **Lint & Test**) y publica la release con `semantic-release`: actualiza la versión en `package.json`, `package-lock.json`, `hacs.json` y `src/constants.js`, genera `CHANGELOG.md` y adjunta `dist/appliance-card.js` y `appliance-card.zip` (estructura HACS) a la release de GitHub.
+
+## Licencia
+
+MIT

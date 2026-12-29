@@ -1,0 +1,546 @@
+import {
+  DEFAULT_PRESET,
+  EDITOR_TAG,
+  ENTITY_DOMAINS,
+  ENTITY_GROUPS,
+  ENTITY_KEYS,
+  LANGUAGES,
+  OPTIONAL_ENTITY_KEYS,
+  PRESET_META,
+  PRESETS,
+} from "./constants.js";
+import { presetDefaults, resolveConfig } from "./config.js";
+import { escapeHtml, humanizeSlug } from "./format.js";
+import { EDITOR_CSS } from "./styles.js";
+import { resolveLanguage, t } from "./translations.js";
+
+const DURATION_KEY_RE = /^duracion_([a-z0-9_]+)_(min|seg)$/;
+const LANGUAGE_NAMES = { es: "Español", en: "English", ca: "Català" };
+const TOGGLE_DEFS = [
+  ["show_programs", "editor_show_programs"],
+  ["show_durations", "editor_show_durations"],
+  ["show_controls", "editor_show_controls"],
+  ["show_schedule", "editor_show_schedule"],
+  ["show_energy", "editor_show_energy"],
+];
+
+function stateLabel(lang, state) {
+  const key = `state_${String(state ?? "").toLowerCase()}`;
+  const label = t(lang, key);
+  return label === key ? String(state ?? "") : label;
+}
+
+class ApplianceCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._hass = null;
+    this._config = {};
+    this._built = false;
+    this._builtLang = null;
+    this._builtDynamicSig = "";
+    this._datalistsReady = false;
+    this._dlPrefix = `ac-dl-${Math.random().toString(36).slice(2, 8)}`;
+    this._datalists = {};
+    this._statusRaf = null;
+
+    this.shadowRoot.addEventListener("input", (ev) => this._handleInput(ev));
+    this.shadowRoot.addEventListener("change", (ev) => this._handleChange(ev));
+    this.shadowRoot.addEventListener("click", (ev) => this._handleClick(ev));
+    this.shadowRoot.addEventListener("focusin", (ev) => {
+      const target = ev.target;
+      if (target instanceof HTMLElement && target.dataset?.entityKey) {
+        this._refreshDatalists();
+      }
+    });
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._built) return;
+    if (!this._datalistsReady) {
+      this._datalistsReady = true;
+      this._refreshDatalists();
+    }
+    if (this._statusRaf) return;
+    this._statusRaf = requestAnimationFrame(() => {
+      this._statusRaf = null;
+      this._refreshStatuses();
+    });
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  connectedCallback() {
+    if (!this._built) return;
+    this._refreshDatalists();
+    this._refreshStatuses();
+  }
+
+  disconnectedCallback() {
+    if (this._statusRaf) {
+      cancelAnimationFrame(this._statusRaf);
+      this._statusRaf = null;
+    }
+  }
+
+  setConfig(config) {
+    this._config =
+      config && typeof config === "object" && !Array.isArray(config)
+        ? JSON.parse(JSON.stringify(config))
+        : {};
+    if (!this._built) this._build();
+    this._sync();
+  }
+
+  /* ------------------------------ Helpers -------------------------------- */
+
+  _lang() {
+    return resolveLanguage(this._hass, resolveConfig(this._config).language);
+  }
+
+  _dynamicKeys(resolved) {
+    return Object.keys(resolved.entities || {})
+      .filter((key) => DURATION_KEY_RE.test(key) && !ENTITY_KEYS.includes(key))
+      .sort();
+  }
+
+  /* ------------------------------ Building ------------------------------- */
+
+  _build() {
+    const lang = this._lang();
+    const L = (key, vars) => t(lang, key, vars);
+    const resolved = resolveConfig(this._config);
+    const meta = PRESET_META[resolved.preset] || PRESET_META.custom;
+    const defaults = presetDefaults(resolved.preset);
+    const dynamicKeys = this._dynamicKeys(resolved);
+
+    const presetOptions = PRESETS.map(
+      (preset) =>
+        `<option value="${preset}">${escapeHtml(L(PRESET_META[preset].titleKey))}</option>`
+    ).join("");
+
+    const languageOptions = LANGUAGES.map((code) => {
+      const label = code === "auto" ? L("editor_language_auto") : LANGUAGE_NAMES[code] || code;
+      return `<option value="${code}">${escapeHtml(label)}</option>`;
+    }).join("");
+
+    const presetSection = `
+      <section>
+        <h3 class="section-title">${escapeHtml(L("editor_preset"))}</h3>
+        <div class="section-desc">${escapeHtml(L("editor_preset_helper"))}</div>
+        <label class="field">
+          <span class="field-label">${escapeHtml(L("editor_preset"))}</span>
+          <select class="text-input" data-prop="preset">${presetOptions}</select>
+        </label>
+      </section>`;
+
+    const appearance = `
+      <section>
+        <h3 class="section-title">${escapeHtml(L("editor_appearance"))}</h3>
+        <label class="field">
+          <span class="field-label">${escapeHtml(L("editor_title"))}</span>
+          <input class="text-input" type="text" data-prop="title" placeholder="${escapeHtml(L(meta.titleKey))}" autocomplete="off" />
+          <span class="field-help">${escapeHtml(L("editor_title_helper"))}</span>
+        </label>
+        <label class="field">
+          <span class="field-label">${escapeHtml(L("editor_icon"))}</span>
+          <input class="text-input" type="text" data-prop="icon" placeholder="${escapeHtml(meta.icon)}" autocomplete="off" spellcheck="false" />
+          <span class="field-help">${escapeHtml(L("editor_icon_helper"))}</span>
+        </label>
+        <label class="field">
+          <span class="field-label">${escapeHtml(L("editor_language"))}</span>
+          <select class="text-input" data-prop="language">${languageOptions}</select>
+        </label>
+      </section>`;
+
+    const toggles = TOGGLE_DEFS.map(
+      ([prop, key]) => `
+        <label class="mode-row">
+          <span class="mode-text"><span class="mode-name">${escapeHtml(L(key))}</span></span>
+          <input type="checkbox" data-toggle="${prop}" />
+          <span class="switch" aria-hidden="true"></span>
+        </label>`
+    ).join("");
+
+    const sectionsSection = `
+      <section>
+        <h3 class="section-title">${escapeHtml(L("editor_sections"))}</h3>
+        <div class="section-desc">${escapeHtml(L("editor_sections_desc"))}</div>
+        <div class="checks">${toggles}</div>
+      </section>`;
+
+    const groupsHtml = ENTITY_GROUPS.map((group) => {
+      const fields = group.keys
+        .map((key) => this._renderField(key, lang, defaults, false))
+        .join("");
+      return `
+        <details class="group" data-group="${group.id}"${group.id === "main" ? " open" : ""}>
+          <summary class="group-summary">
+            <span class="group-title">
+              <span class="group-icon"><ha-icon icon="${group.icon}"></ha-icon></span>
+              ${escapeHtml(L(group.titleKey))}
+            </span>
+            <span class="group-tail"><span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span></span>
+          </summary>
+          <div class="group-content">${fields}</div>
+        </details>`;
+    }).join("");
+
+    const extraFields = dynamicKeys
+      .map((key) => this._renderField(key, lang, defaults, true))
+      .join("");
+    const extraGroup = `
+      <details class="group" data-group="extra"${dynamicKeys.length ? "" : " hidden"}>
+        <summary class="group-summary">
+          <span class="group-title">
+            <span class="group-icon"><ha-icon icon="mdi:timer-cog-outline"></ha-icon></span>
+            ${escapeHtml(L("editor_group_extra"))}
+          </span>
+          <span class="group-tail"><span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span></span>
+        </summary>
+        <div class="group-content">${extraFields}</div>
+      </details>`;
+
+    const entitiesSection = `
+      <section>
+        <h3 class="section-title">${escapeHtml(L("editor_entities"))}</h3>
+        <div class="section-desc">${escapeHtml(L("editor_entities_desc"))}</div>
+        <div class="groups">${groupsHtml}${extraGroup}</div>
+      </section>`;
+
+    const footer = `
+      <div class="editor-footer">
+        <button type="button" class="reset-button" data-action="reset-entities">${escapeHtml(L("editor_reset"))}</button>
+      </div>`;
+
+    const domains = [...new Set([...Object.values(ENTITY_DOMAINS), "input_number"])].sort();
+    const datalists = domains
+      .map((domain) => `<datalist id="${this._dlPrefix}-${domain}" data-domain="${domain}"></datalist>`)
+      .join("");
+
+    this.shadowRoot.innerHTML = `
+      <style>${EDITOR_CSS}</style>
+      <div class="editor">${presetSection}${appearance}${sectionsSection}${entitiesSection}${footer}</div>
+      ${datalists}`;
+
+    this._datalists = {};
+    this.shadowRoot.querySelectorAll("datalist[data-domain]").forEach((dl) => {
+      this._datalists[dl.dataset.domain] = dl;
+    });
+    this._built = true;
+    this._builtLang = lang;
+    this._builtDynamicSig = dynamicKeys.join(",");
+    if (this._hass) this._refreshDatalists();
+  }
+
+  _renderField(key, lang, defaults, dynamic) {
+    const L = (k, vars) => t(lang, k, vars);
+    const domain = dynamic ? "input_number" : ENTITY_DOMAINS[key];
+    const optional = OPTIONAL_ENTITY_KEYS.has(key) || dynamic;
+    const defaultValue = defaults[key] ?? "";
+    const placeholder = optional
+      ? L("editor_optional_placeholder")
+      : defaultValue || `${domain}.`;
+
+    let label;
+    if (dynamic) {
+      const match = /^duracion_(.+)_(min|seg)$/.exec(key);
+      const slug = match ? match[1] : key;
+      const part = match ? match[2] : "min";
+      label = L(`field_duration_${part}`, { program: humanizeSlug(slug) });
+    } else {
+      label = L(`field_${key}`);
+    }
+
+    const help =
+      key === "boton"
+        ? `<span class="field-help">${escapeHtml(L("editor_help_boton"))}</span>`
+        : "";
+
+    return `
+      <label class="field">
+        <span class="field-label">${escapeHtml(label)}</span>
+        <input class="text-input" type="text" data-entity-key="${escapeHtml(key)}" list="${this._dlPrefix}-${domain}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" spellcheck="false" />
+        ${help}
+        <span class="field-meta">
+          <span class="field-status" data-status-for="${escapeHtml(key)}"></span>
+          <span class="field-default" data-default-for="${escapeHtml(key)}" hidden></span>
+        </span>
+      </label>`;
+  }
+
+  /* ----------------------------- Synchronise ----------------------------- */
+
+  _sync() {
+    if (!this._built) return;
+    const resolved = resolveConfig(this._config);
+    const lang = resolveLanguage(this._hass, resolved.language);
+    const dynamicKeys = this._dynamicKeys(resolved);
+    const dynSig = dynamicKeys.join(",");
+
+    if (lang !== this._builtLang || dynSig !== this._builtDynamicSig) {
+      this._build();
+    }
+
+    const root = this.shadowRoot;
+    const current = resolveConfig(this._config);
+    const curLang = resolveLanguage(this._hass, current.language);
+    const currentDynamic = this._dynamicKeys(current);
+    const meta = PRESET_META[current.preset] || PRESET_META.custom;
+    const defaults = presetDefaults(current.preset);
+    const L = (key, vars) => t(curLang, key, vars);
+    const active = root.activeElement;
+
+    root.querySelectorAll("[data-prop]").forEach((el) => {
+      const prop = el.dataset.prop;
+      if (prop === "preset") {
+        el.value = current.preset;
+      } else if (prop === "language") {
+        el.value = current.language;
+      } else if (prop === "title") {
+        if (el !== active) el.value = current.title;
+        el.placeholder = L(meta.titleKey);
+      } else if (prop === "icon") {
+        if (el !== active) el.value = current.icon;
+        el.placeholder = meta.icon;
+      }
+    });
+
+    root.querySelectorAll("input[data-toggle]").forEach((el) => {
+      el.checked = current[el.dataset.toggle] !== false;
+    });
+
+    root.querySelectorAll("input[data-entity-key]").forEach((el) => {
+      const key = el.dataset.entityKey;
+      const dynamic = !ENTITY_KEYS.includes(key);
+      const domain = dynamic ? "input_number" : ENTITY_DOMAINS[key];
+      const defaultValue = defaults[key] ?? "";
+      const optional = OPTIONAL_ENTITY_KEYS.has(key) || dynamic;
+      el.placeholder = optional
+        ? L("editor_optional_placeholder")
+        : defaultValue || `${domain}.`;
+      if (el !== active) {
+        el.value = current.entities[key] ?? "";
+      }
+    });
+
+    const extraGroup = root.querySelector('[data-group="extra"]');
+    if (extraGroup) extraGroup.hidden = currentDynamic.length === 0;
+
+    this._refreshStatuses();
+  }
+
+  _refreshStatuses() {
+    if (!this._built) return;
+    const root = this.shadowRoot;
+    const hass = this._hass;
+    const resolved = resolveConfig(this._config);
+    const lang = resolveLanguage(hass, resolved.language);
+    const defaults = presetDefaults(resolved.preset);
+    const L = (key, vars) => t(lang, key, vars);
+
+    root.querySelectorAll("input[data-entity-key]").forEach((input) => {
+      const key = input.dataset.entityKey;
+      const dynamic = !ENTITY_KEYS.includes(key);
+      const optional = OPTIONAL_ENTITY_KEYS.has(key) || dynamic;
+      const entity = input.value.trim();
+      const defaultValue = defaults[key] ?? "";
+      const status = root.querySelector(`[data-status-for="${key}"]`);
+      const defaultEl = root.querySelector(`[data-default-for="${key}"]`);
+
+      let text = "";
+      let cls = "field-status";
+      if (!entity) {
+        if (optional) {
+          text = L("editor_status_disabled");
+          cls += " muted";
+        } else {
+          text = L("editor_status_unconfigured");
+          cls += " warn";
+        }
+      } else if (!hass) {
+        text = L("editor_status_waiting");
+      } else {
+        const st = hass.states?.[entity];
+        if (st) {
+          const friendly = st.attributes?.friendly_name
+            ? ` · ${st.attributes.friendly_name}`
+            : "";
+          text = `${L("editor_status_current", {
+            state: stateLabel(lang, st.state),
+          })}${friendly}`;
+        } else {
+          text = L("editor_status_missing");
+          cls += " error";
+        }
+      }
+
+      if (status) {
+        status.textContent = text;
+        status.className = cls;
+      }
+      if (defaultEl) {
+        const showDefault = Boolean(defaultValue) && entity !== defaultValue;
+        defaultEl.hidden = !showDefault;
+        defaultEl.textContent = showDefault
+          ? L("editor_status_default", { entity: defaultValue })
+          : "";
+      }
+    });
+  }
+
+  _refreshDatalists() {
+    const hass = this._hass;
+    if (!hass || !this._built) return;
+    for (const [domain, datalist] of Object.entries(this._datalists)) {
+      const prefix = `${domain}.`;
+      const items = Object.values(hass.states || {})
+        .filter((st) => st.entity_id && st.entity_id.startsWith(prefix))
+        .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
+      datalist.innerHTML = items
+        .map((st) => {
+          const friendly = st.attributes?.friendly_name || "";
+          return `<option value="${escapeHtml(st.entity_id)}">${escapeHtml(friendly)}</option>`;
+        })
+        .join("");
+    }
+  }
+
+  /* ------------------------------- Events -------------------------------- */
+
+  _updateConfig(mutator) {
+    const next = JSON.parse(JSON.stringify(this._config || {}));
+    mutator(next);
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: next },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+
+  _handleInput(ev) {
+    const target = ev.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (target.dataset.prop) {
+      this._setTopLevel(target.dataset.prop, target.value);
+    } else if (target.dataset.entityKey) {
+      this._setEntity(target.dataset.entityKey, target.value);
+      this._refreshStatuses();
+    }
+  }
+
+  _handleChange(ev) {
+    const target = ev.target;
+    if (target instanceof HTMLSelectElement && target.dataset.prop) {
+      const prop = target.dataset.prop;
+      if (prop === "preset") {
+        this._setPreset(target.value);
+        this._sync();
+      } else if (prop === "language") {
+        this._setTopLevel("language", target.value);
+        this._sync();
+      }
+      return;
+    }
+    if (!(target instanceof HTMLInputElement)) return;
+    if (target.dataset.toggle) {
+      const prop = target.dataset.toggle;
+      const checked = target.checked;
+      this._updateConfig((cfg) => {
+        if (checked) delete cfg[prop];
+        else cfg[prop] = false;
+      });
+      this._sync();
+      return;
+    }
+    if (target.dataset.entityKey) {
+      this._setEntity(target.dataset.entityKey, target.value);
+      this._refreshStatuses();
+    }
+  }
+
+  _handleClick(ev) {
+    const el = ev.target instanceof Element ? ev.target.closest("[data-action]") : null;
+    if (!el || el.dataset.action !== "reset-entities") return;
+    this._updateConfig((cfg) => {
+      delete cfg.entities;
+    });
+    this._sync();
+  }
+
+  _setPreset(next) {
+    const current = resolveConfig(this._config);
+    if (next === current.preset) return;
+    if (next === "custom") {
+      const preserved = {};
+      for (const [key, value] of Object.entries(current.entities)) {
+        if (value) preserved[key] = value;
+      }
+      this._updateConfig((cfg) => {
+        cfg.preset = "custom";
+        if (Object.keys(preserved).length) cfg.entities = preserved;
+        else delete cfg.entities;
+      });
+      return;
+    }
+    this._updateConfig((cfg) => {
+      delete cfg.entities;
+      if (next === DEFAULT_PRESET) delete cfg.preset;
+      else cfg.preset = next;
+    });
+  }
+
+  _setTopLevel(prop, rawValue) {
+    const value = String(rawValue ?? "").trim();
+    const resolved = resolveConfig(this._config);
+    const meta = PRESET_META[resolved.preset] || PRESET_META.custom;
+    this._updateConfig((cfg) => {
+      if (prop === "title") {
+        if (!value) delete cfg.title;
+        else cfg.title = value;
+      } else if (prop === "icon") {
+        if (!value || value === meta.icon) delete cfg.icon;
+        else cfg.icon = value;
+      } else if (prop === "language") {
+        if (!value || value === "auto") delete cfg.language;
+        else cfg.language = value;
+      }
+    });
+  }
+
+  _setEntity(key, rawValue) {
+    const value = String(rawValue ?? "").trim();
+    const resolved = resolveConfig(this._config);
+    const defaults = presetDefaults(resolved.preset);
+    const defaultValue = defaults[key] ?? "";
+    const dynamic = !ENTITY_KEYS.includes(key);
+    this._updateConfig((cfg) => {
+      const entities =
+        cfg.entities && typeof cfg.entities === "object" && !Array.isArray(cfg.entities)
+          ? { ...cfg.entities }
+          : {};
+      if (dynamic) {
+        if (value) entities[key] = value;
+        else delete entities[key];
+      } else if (value === defaultValue) {
+        delete entities[key];
+      } else {
+        entities[key] = value;
+      }
+      if (Object.keys(entities).length) cfg.entities = entities;
+      else delete cfg.entities;
+    });
+  }
+}
+
+if (!customElements.get(EDITOR_TAG)) {
+  customElements.define(EDITOR_TAG, ApplianceCardEditor);
+}
+
+export { ApplianceCardEditor };
