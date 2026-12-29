@@ -39,8 +39,8 @@ Color de acento personalizado y editor visual:
   - Los cambios afectan a los próximos inicios o selecciones de programa; el temporizador en curso no se modifica.
   - Mientras el panel está abierto, la tarjeta no se vuelve a renderizar aunque `hass` cambie: se conservan el foco y los valores en edición.
   - Se puede ocultar con `show_durations: false`.
-- **Control del enchufe**: tile con estado, potencia instantánea y mini-interruptor; llamada optimista con `switch.turn_on` / `switch.turn_off`.
-- **Botón SwitchBot opcional** (`entities.boton`): una pulsación por toque que llama a `switch.turn_on` y **se ilumina temporalmente** (~2,5 s) al pulsarlo. Si no se asigna entidad, el botón no aparece; si la entidad no está disponible, queda deshabilitado.
+- **Control del enchufe**: tile a ancho completo con estado, potencia instantánea y mini-interruptor; llamada optimista con `switch.turn_on` / `switch.turn_off`.
+- **Botón SwitchBot opcional** (`entities.boton`): una pulsación por toque que llama a `switch.turn_on` y **se ilumina temporalmente** (~2,5 s) al pulsarlo. Se muestra a ancho completo **debajo del enchufe**; si no se asigna entidad, no aparece, y si la entidad no está disponible, queda deshabilitado.
 - **Programación** dividida en dos bloques diferenciados:
   - **Programación mejores horas** (icono de billete): tiles `Hoy` y `Mañana`, que activan/desactivan sus `input_boolean` para que la automatización elija la mejor hora.
   - **Programación horaria** (icono de reloj): tile `Horaria` y tile **Hora de encendido**, con la hora en grande junto al icono, el texto `(para programación horaria)` debajo del título y apertura del diálogo nativo de Home Assistant (`hass-more-info`) para cambiar la hora de inicio del `input_datetime`.
@@ -197,6 +197,8 @@ El editor visual permite configurar todo sin tocar YAML:
 
 ## Cambios recientes
 
+- **v1.4.0**
+  - El tile del **enchufe** ocupa siempre el ancho completo de la tarjeta y el botón **SwitchBot**, cuando existe, se coloca debajo con el mismo ancho (apilados en vertical en lugar de repartidos en dos columnas).
 - **v1.3.0**
   - El tile de la hora de encendido muestra la hora en grande **junto al icono** (a su derecha) y, debajo del título `Hora de encendido`, la indicación `(para programación horaria)` con el mismo estilo que la descripción de `Horaria`.
   - Traducciones: en `Start time` / `(for time scheduling)`; ca `Hora d'encesa` / `(per a programació horària)`.

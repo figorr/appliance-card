@@ -293,7 +293,6 @@ export const CARD_CSS = `
 
   /* Controls --------------------------------------------------------------- */
   .controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
-  .controls.has-boton { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .control {
     position: relative;
     display: flex;
@@ -678,7 +677,6 @@ export const CARD_CSS = `
   }
   @container (max-width: 340px) {
     .card { padding: 14px 14px 16px; }
-    .controls.has-boton { grid-template-columns: minmax(0, 1fr); }
     .sched { padding: 8px; min-height: 82px; }
     .sched-icon { width: 28px; height: 28px; border-radius: 9px; --mdc-icon-size: 16px; }
     .sched .mini-switch { width: 30px; height: 18px; }
