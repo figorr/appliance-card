@@ -1,3 +1,10 @@
+# [1.1.0](https://github.com/figorr/appliance-card/compare/v1.0.0...v1.1.0) (2026-12-29)
+
+
+### Features
+
+* refine gauge, split scheduling into blocks and add custom prefix generator ([48983cd](https://github.com/figorr/appliance-card/commit/48983cd2c4788e9a0a43612f697d47133c9d2379))
+
 # 1.0.0 (2026-12-29)
 
 
