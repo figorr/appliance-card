@@ -1,3 +1,10 @@
+# [1.4.0](https://github.com/figorr/appliance-card/compare/v1.3.0...v1.4.0) (2026-12-29)
+
+
+### Features
+
+* stack full-width plug and SwitchBot controls ([a4f8aff](https://github.com/figorr/appliance-card/commit/a4f8aff8b23219a444466dea4687e64497a29420))
+
 # [1.3.0](https://github.com/figorr/appliance-card/compare/v1.2.0...v1.3.0) (2026-12-29)
 
 
