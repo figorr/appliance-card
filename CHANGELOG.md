@@ -1,3 +1,10 @@
+# [1.2.0](https://github.com/figorr/appliance-card/compare/v1.1.0...v1.2.0) (2026-12-29)
+
+
+### Features
+
+* rename schedule labels and add configurable accent color palette ([4dc0a7b](https://github.com/figorr/appliance-card/commit/4dc0a7bbfc13127ad3270e025aad07a2dfbed77e))
+
 # [1.1.0](https://github.com/figorr/appliance-card/compare/v1.0.0...v1.1.0) (2026-12-29)
 
 
