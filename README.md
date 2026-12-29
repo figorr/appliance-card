@@ -11,13 +11,15 @@ Tarjeta personalizada de Home Assistant para **controlar y monitorizar electrodo
 | --- | --- |
 | ![Vista clara](docs/preview-light.png) | ![Vista oscura](docs/preview-dark.png) |
 
-| Apagada (temporizador a 0) | Lavavajillas programada (Horas) | Editor de duraciones |
+| Apagada (temporizador a 0) | Lavavajillas programada (Horaria) | Editor de duraciones |
 | --- | --- | --- |
 | ![Apagada](docs/preview-off.png) | ![Programada](docs/preview-scheduled.png) | ![Duraciones](docs/preview-durations.png) |
 
-Editor visual:
+Color de acento personalizado y editor visual:
 
-![Editor](docs/preview-editor.png)
+| Color personalizado (rosa) | Editor visual (selector de color) |
+| --- | --- |
+| ![Color personalizado](docs/preview-color.png) | ![Editor](docs/preview-editor.png) |
 
 ## Características
 
@@ -41,7 +43,8 @@ Editor visual:
 - **Botón SwitchBot opcional** (`entities.boton`): una pulsación por toque que llama a `switch.turn_on` y **se ilumina temporalmente** (~2,5 s) al pulsarlo. Si no se asigna entidad, el botón no aparece; si la entidad no está disponible, queda deshabilitado.
 - **Programación** dividida en dos bloques diferenciados:
   - **Programación mejores horas** (icono de billete): tiles `Hoy` y `Mañana`, que activan/desactivan sus `input_boolean` para que la automatización elija la mejor hora.
-  - **Programación horaria** (icono de reloj): tile `Horas` y tile **Hora ON**, que muestra el `input_datetime` y abre el diálogo nativo de Home Assistant (`hass-more-info`) para cambiar la hora de inicio.
+  - **Programación horaria** (icono de reloj): tile `Horaria` y tile **Configurar hora de encendido**, que muestra el `input_datetime` y abre el diálogo nativo de Home Assistant (`hass-more-info`) para cambiar la hora de inicio.
+- **Color de acento configurable**: cada preset trae su color (Lavadora azul, Lavavajillas verde azulado, Personalizado violeta) y se puede cambiar por cualquiera de los **12 colores** de la paleta (`color:` en YAML o selector de muestras en el editor) para que varios electrodomésticos no repitan color.
 - **Consumo**: métricas 2×2 (potencia, consumo diario, consumo mensual y ciclos del mes) con apertura del historial al pulsar.
 - **Actualización optimista** con timeout de seguridad (8 s), aviso descartable si falla una llamada (9 s) y confirmación «Duraciones guardadas» (2,6 s).
 - **Diseño responsive** con *container queries* y soporte de tema claro/oscuro mediante las variables de Home Assistant.
@@ -121,7 +124,20 @@ Para que no haya que escribirlas a mano, el editor visual incluye **Crear desde 
 | `ciclos_mes` | `counter.numero_secadoras_mes` |
 | `duracion_normal_min` / `_seg` y `duracion_express_min` / `_seg` | `input_number.secadora_normal_duracion_min` / `_seg` y `input_number.secadora_express_duracion_min` / `_seg` |
 
-El botón SwitchBot no se rellena automáticamente (es opcional; si ya había uno asignado, se conserva). Si el título está vacío se propone el prefijo con la inicial en mayúsculas. Después puedes revisar y ajustar cualquier campo, y cambiar el icono (por ejemplo `mdi:tumble-dryer`). Las entidades deben existir en Home Assistant con esos nombres o con los helpers equivalentes; la tarjeta solo las lee y escribe, no crea helpers ni automatizaciones.
+El botón SwitchBot no se rellena automáticamente (es opcional; si ya había uno asignado, se conserva). Si el título está vacío se propone el prefijo con la inicial en mayúsculas. Después puedes revisar y ajustar cualquier campo, cambiar el icono (por ejemplo `mdi:tumble-dryer`) y elegir un color de acento distinto del violeta por defecto de Personalizado (por ejemplo `color: pink` o `color: green`). Las entidades deben existir en Home Assistant con esos nombres o con los helpers equivalentes; la tarjeta solo las lee y escribe, no crea helpers ni automatizaciones.
+
+Para que no se repitan colores entre electrodomésticos, cada tarjeta admite su propio `color`:
+
+```yaml
+type: custom:appliance-card
+preset: lavavajillas
+title: Secadora
+icon: mdi:tumble-dryer
+color: pink
+entities:
+  power: switch.secadora
+  # ...
+```
 
 ## Opciones
 
@@ -130,6 +146,7 @@ El botón SwitchBot no se rellena automáticamente (es opcional; si ya había un
 | `preset` | `lavadora` \| `lavavajillas` \| `custom` | `lavadora` | Rellena las entidades con los IDs de tu instalación. `custom` (Personalizado) no aplica valores por defecto. |
 | `title` | string | nombre del preset | Título de la cabecera. |
 | `icon` | string | icono del preset | Icono MDI, por ejemplo `mdi:washing-machine`. |
+| `color` | string | color del preset | Color de acento: `blue`, `teal`, `violet`, `green`, `lime`, `amber`, `orange`, `red`, `pink`, `indigo`, `cyan` o `slate`. Si se omite se usa el del preset. |
 | `language` | `auto` \| `es` \| `en` \| `ca` | `auto` | Idioma. `auto` sigue el idioma de Home Assistant. |
 | `show_programs` | boolean | `true` | Muestra el selector de programa y las duraciones. |
 | `show_durations` | boolean | `true` | Muestra la píldora **Editar** y permite abrir el editor de duraciones. |
@@ -172,7 +189,7 @@ Los presets incluyen `normal` y `express` como programas con duración editable.
 El editor visual permite configurar todo sin tocar YAML:
 
 - **Tipo de electrodoméstico**: al cambiar a `custom` se conservan las entidades resueltas actuales; al volver a un preset se restablecen sus valores.
-- **Apariencia**: título, icono e idioma (el editor se reconstruye al cambiar de idioma).
+- **Apariencia**: título, icono, **color de acento** (12 muestras; la activa indica el color del preset si no hay override) e idioma (el editor se reconstruye al cambiar de idioma). Al cambiar a un preset con nombre se restablece su color.
 - **Secciones visibles**: interruptores para `show_programs`, `show_durations`, `show_controls`, `show_schedule` y `show_energy`.
 - **Entidades**: grupos plegables (Principal, Programa y duraciones, Programación, Consumo y uso, Otros programas) con sugerencias del dominio, estado actual de la entidad, aviso si no existe y valor por defecto del preset.
 - **Crear desde un prefijo** (solo en Personalizado): rellena las entidades estándar a partir de un prefijo; conserva el botón SwitchBot si ya estaba asignado y propone título si está vacío.
@@ -180,6 +197,10 @@ El editor visual permite configurar todo sin tocar YAML:
 
 ## Cambios recientes
 
+- **v1.2.0**
+  - El tile `Horas` pasa a llamarse `Horaria` (en: `Fixed time`; ca: `Horària`).
+  - El tile `Hora ON` pasa a llamarse `Configurar hora de encendido`, con el texto en dos líneas y la hora alineada con el tile `Horaria`.
+  - Nueva opción `color` con 12 colores de acento y selector de muestras en el editor; por defecto cada preset conserva su color.
 - **v1.1.0**
   - Gauge central más grande (172 px), proporcionado con el texto interior, y **solo informativo**: ya no abre la entidad `timer`.
   - Sin temporizador en marcha el gauge muestra `0h 00m` / `Restante`; la cuenta atrás aparece únicamente cuando el temporizador está activo o en pausa.

@@ -11,7 +11,8 @@ Tarjeta de Home Assistant para **controlar y monitorizar lavadora y lavavajillas
 - Gauge central informativo (no abre entidades): cuenta atrás restante y hora de fin cuando el temporizador está en marcha, `0h 00m` cuando está apagada o sin temporizador, estado programado (Hoy / Mañana / Horas) y estado no disponible.
 - Selector de programa con la duración de cada uno y **píldora «Editar»** que abre un editor de duraciones integrado (`− / +` y edición numérica, Guardar / Cancelar). Solo escribe las entidades modificadas.
 - Control del enchufe con potencia instantánea y **botón SwitchBot opcional** que se ilumina al pulsarlo.
-- Programación en dos bloques: **Programación mejores horas** (Hoy y Mañana, con icono de ahorro) y **Programación horaria** (Horas y tile «Hora ON» que abre el diálogo nativo de Home Assistant).
+- Programación en dos bloques: **Programación mejores horas** (Hoy y Mañana, con icono de ahorro) y **Programación horaria** (tile «Horaria» y tile «Configurar hora de encendido», que abre el diálogo nativo de Home Assistant).
+- **Color de acento configurable**: 12 colores disponibles en el editor (o con `color:` en YAML); por defecto cada preset usa el suyo (azul, verde azulado o violeta) para distinguir varios electrodomésticos.
 - Métricas 2×2: potencia, consumo diario, consumo mensual y ciclos del mes.
 - Presets `lavadora` y `lavavajillas` (YAML mínimo: `type: custom:appliance-card`), modo **Personalizado** con generador de entidades por prefijo para añadir secadora, horno u otros electrodomésticos, título, icono y secciones configurables.
 - Editor visual con grupos plegables, autocompletado de entidades y estado actual.

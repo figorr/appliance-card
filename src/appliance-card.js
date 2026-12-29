@@ -854,7 +854,8 @@ class ApplianceCard extends HTMLElement {
     const overlay =
       editing && view.configured ? this._editOverlayHTML(lang) : "";
 
-    return `<div class="card ${meta.tone}${editing ? " editing" : ""}">${header}${notes}${body}${overlay}</div>`;
+    const tone = resolved.color || meta.tone;
+    return `<div class="card ${tone}${editing ? " editing" : ""}">${header}${notes}${body}${overlay}</div>`;
   }
 
   /* ---------------------------------------------------------------------- */

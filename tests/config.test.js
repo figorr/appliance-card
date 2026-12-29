@@ -1,15 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { PRESET_ENTITIES } from "../src/constants.js";
+import { ACCENT_COLORS, PRESET_ENTITIES } from "../src/constants.js";
 import {
   configuredEntityIds,
   entitiesFromPrefix,
+  normalizeColor,
   normalizeEntityPrefix,
   normalizePreset,
   presetDefaults,
   resolveConfig,
 } from "../src/config.js";
+import { CARD_CSS } from "../src/styles.js";
 
 test("normalizePreset falls back to lavadora", () => {
   assert.equal(normalizePreset(undefined), "lavadora");
@@ -120,6 +122,31 @@ test("invalid config shapes are tolerated", () => {
 test("presetDefaults returns a copy-safe default map", () => {
   assert.equal(presetDefaults("lavavajillas").power, "switch.lavavajillas");
   assert.deepEqual(presetDefaults("custom"), {});
+});
+
+test("accent colors define unique ids and a CSS rule each", () => {
+  const ids = ACCENT_COLORS.map((color) => color.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.length >= 10);
+  assert.ok(ids.includes("blue") && ids.includes("teal") && ids.includes("violet"));
+  for (const color of ACCENT_COLORS) {
+    assert.match(color.accent, /^#[0-9a-f]{6}$/i);
+    assert.equal(color.stops.length, 3);
+    assert.ok(CARD_CSS.includes(`.card.${color.id} { --accent: ${color.accent};`), color.id);
+  }
+});
+
+test("color option is normalised against the palette", () => {
+  assert.equal(normalizeColor("pink"), "pink");
+  assert.equal(normalizeColor("  TEAL "), "teal");
+  assert.equal(normalizeColor("magenta"), "");
+  assert.equal(normalizeColor(""), "");
+  assert.equal(normalizeColor(null), "");
+  assert.equal(normalizeColor(42), "");
+  assert.equal(resolveConfig({}).color, "");
+  assert.equal(resolveConfig({ color: "pink" }).color, "pink");
+  assert.equal(resolveConfig({ color: "nope" }).color, "");
+  assert.equal(resolveConfig({ preset: "lavavajillas", color: "orange" }).color, "orange");
 });
 
 test("normalizeEntityPrefix produces valid entity prefixes", () => {

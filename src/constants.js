@@ -23,6 +23,26 @@ export const PRESET_META = {
   custom: { titleKey: "preset_custom", icon: "mdi:power-plug-outline", tone: "violet" },
 };
 
+/**
+ * Paleta de colores de acento disponibles con la opción `color`.
+ * `accent` se usa para brillos, foco y bordes; `stops` genera el degradado
+ * del logo, del programa activo y de los botones principales.
+ */
+export const ACCENT_COLORS = [
+  { id: "blue", accent: "#0ea5e9", stops: ["#06b6d4", "#0ea5e9", "#6366f1"] },
+  { id: "teal", accent: "#0d9488", stops: ["#10b981", "#14b8a6", "#0ea5e9"] },
+  { id: "violet", accent: "#7c3aed", stops: ["#8b5cf6", "#6366f1", "#3b82f6"] },
+  { id: "green", accent: "#16a34a", stops: ["#22c55e", "#16a34a", "#047857"] },
+  { id: "lime", accent: "#65a30d", stops: ["#a3e635", "#84cc16", "#4d7c0f"] },
+  { id: "amber", accent: "#d97706", stops: ["#fbbf24", "#f59e0b", "#d97706"] },
+  { id: "orange", accent: "#ea580c", stops: ["#fb923c", "#f97316", "#ea580c"] },
+  { id: "red", accent: "#dc2626", stops: ["#f87171", "#ef4444", "#dc2626"] },
+  { id: "pink", accent: "#db2777", stops: ["#f472b6", "#ec4899", "#db2777"] },
+  { id: "indigo", accent: "#4f46e5", stops: ["#818cf8", "#6366f1", "#4f46e5"] },
+  { id: "cyan", accent: "#0891b2", stops: ["#22d3ee", "#06b6d4", "#0284c7"] },
+  { id: "slate", accent: "#475569", stops: ["#94a3b8", "#64748b", "#475569"] },
+];
+
 function presetEntities(prefix, boton, plural) {
   return {
     power: `switch.${prefix}`,

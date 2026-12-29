@@ -434,18 +434,18 @@ test("scheduleSegment builds readable summaries", () => {
   const item = (key) => ({ key });
   assert.equal(scheduleSegment(item("auto_hoy"), view, now, tr), "Hoy (mejor hora)");
   assert.equal(scheduleSegment(item("auto_manana"), view, now, tr), "Mañana (mejor hora)");
-  assert.equal(scheduleSegment(item("auto_horas"), view, now, tr), "Horas 03:00 (hoy)");
+  assert.equal(scheduleSegment(item("auto_horas"), view, now, tr), "Horaria 03:00 (hoy)");
   assert.equal(
     scheduleSegment(item("auto_horas"), { hora: { time: "03:00" } }, new Date(2026, 0, 15, 4, 0, 0).getTime(), tr),
-    "Horas 03:00 (mañana)"
+    "Horaria 03:00 (mañana)"
   );
   assert.equal(
     scheduleSegment(item("auto_horas"), { hora: { time: null } }, now, tr),
-    "Horas"
+    "Horaria"
   );
   assert.equal(
     scheduleSegment(item("auto_horas"), { hora: { time: "03:00" } }, now, (key, vars) => t("en", key, vars)),
-    "Hours 03:00 (today)"
+    "Fixed time 03:00 (today)"
   );
   assert.equal(scheduleSegment(item("otro"), view, now, tr), "");
 });

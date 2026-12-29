@@ -1,4 +1,5 @@
 import {
+  ACCENT_COLORS,
   DEFAULT_PRESET,
   EDITOR_TAG,
   ENTITY_DOMAINS,
@@ -158,6 +159,18 @@ class ApplianceCardEditor extends HTMLElement {
         </label>
       </section>`;
 
+    const swatches = ACCENT_COLORS.map((color) => {
+      const name = L(`color_${color.id}`);
+      return `<button type="button" class="swatch" data-color="${color.id}" role="radio" aria-checked="false" title="${escapeHtml(name)}" aria-label="${escapeHtml(name)}" style="--sw-accent:${color.accent};--sw-grad:linear-gradient(135deg, ${color.stops[0]}, ${color.stops[1]} 52%, ${color.stops[2]})"><ha-icon icon="mdi:check"></ha-icon></button>`;
+    }).join("");
+
+    const colorField = `
+        <div class="field">
+          <span class="field-label">${escapeHtml(L("editor_color"))}</span>
+          <div class="color-swatches" role="radiogroup" aria-label="${escapeHtml(L("editor_color"))}">${swatches}</div>
+          <span class="field-help">${escapeHtml(L("editor_color_helper"))}</span>
+        </div>`;
+
     const appearance = `
       <section>
         <h3 class="section-title">${escapeHtml(L("editor_appearance"))}</h3>
@@ -170,7 +183,7 @@ class ApplianceCardEditor extends HTMLElement {
           <span class="field-label">${escapeHtml(L("editor_icon"))}</span>
           <input class="text-input" type="text" data-prop="icon" placeholder="${escapeHtml(meta.icon)}" autocomplete="off" spellcheck="false" />
           <span class="field-help">${escapeHtml(L("editor_icon_helper"))}</span>
-        </label>
+        </label>${colorField}
         <label class="field">
           <span class="field-label">${escapeHtml(L("editor_language"))}</span>
           <select class="text-input" data-prop="language">${languageOptions}</select>
@@ -342,6 +355,13 @@ class ApplianceCardEditor extends HTMLElement {
         if (el !== active) el.value = current.icon;
         el.placeholder = meta.icon;
       }
+    });
+
+    const activeTone = current.color || meta.tone;
+    root.querySelectorAll("[data-color]").forEach((el) => {
+      const selected = el.dataset.color === activeTone;
+      el.classList.toggle("active", selected);
+      el.setAttribute("aria-checked", selected ? "true" : "false");
     });
 
     root.querySelectorAll("input[data-toggle]").forEach((el) => {
@@ -520,9 +540,15 @@ class ApplianceCardEditor extends HTMLElement {
   }
 
   _handleClick(ev) {
-    const el = ev.target instanceof Element ? ev.target.closest("[data-action]") : null;
+    const el =
+      ev.target instanceof Element
+        ? ev.target.closest("[data-action], [data-color]")
+        : null;
     if (!el) return;
-    if (el.dataset.action === "reset-entities") {
+    if (el.dataset.color) {
+      this._setTopLevel("color", el.dataset.color);
+      this._sync();
+    } else if (el.dataset.action === "reset-entities") {
       this._prefixNote = null;
       this._updateConfig((cfg) => {
         delete cfg.entities;
@@ -584,6 +610,7 @@ class ApplianceCardEditor extends HTMLElement {
     }
     this._updateConfig((cfg) => {
       delete cfg.entities;
+      delete cfg.color;
       if (next === DEFAULT_PRESET) delete cfg.preset;
       else cfg.preset = next;
     });
@@ -600,6 +627,9 @@ class ApplianceCardEditor extends HTMLElement {
       } else if (prop === "icon") {
         if (!value || value === meta.icon) delete cfg.icon;
         else cfg.icon = value;
+      } else if (prop === "color") {
+        if (!value || value === meta.tone) delete cfg.color;
+        else cfg.color = value;
       } else if (prop === "language") {
         if (!value || value === "auto") delete cfg.language;
         else cfg.language = value;

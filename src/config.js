@@ -1,4 +1,5 @@
 import {
+  ACCENT_COLORS,
   DEFAULT_PRESET,
   ENTITY_KEYS,
   LANGUAGES,
@@ -8,6 +9,16 @@ import {
 
 const DURATION_KEY_RE = /^duracion_[a-z0-9_]+_(min|seg)$/;
 const LANG_SET = new Set(LANGUAGES);
+const COLOR_SET = new Set(ACCENT_COLORS.map((color) => color.id));
+
+/** Devuelve un color de la paleta o "" si no es válido (se usará el del preset). */
+export function normalizeColor(value) {
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (COLOR_SET.has(normalized)) return normalized;
+  }
+  return "";
+}
 
 export function normalizePreset(value) {
   if (typeof value === "string") {
@@ -64,6 +75,7 @@ export function resolveConfig(config) {
     preset,
     title: typeof cfg.title === "string" ? cfg.title.trim() : "",
     icon: typeof cfg.icon === "string" ? cfg.icon.trim() : "",
+    color: normalizeColor(cfg.color),
     language: normalizeLanguage(cfg.language),
     show_programs: cfg.show_programs !== false,
     show_durations: cfg.show_durations !== false,

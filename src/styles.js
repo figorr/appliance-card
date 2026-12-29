@@ -1,3 +1,10 @@
+import { ACCENT_COLORS } from "./constants.js";
+
+const ACCENT_RULES = ACCENT_COLORS.map(
+  (color) =>
+    `.card.${color.id} { --accent: ${color.accent}; --grad: linear-gradient(135deg, ${color.stops[0]}, ${color.stops[1]} 52%, ${color.stops[2]}); }`
+).join("\n  ");
+
 export const CARD_CSS = `
   :host {
     --ac-text: var(--primary-text-color, #1f2937);
@@ -38,9 +45,7 @@ export const CARD_CSS = `
     --accent: #0ea5e9;
     --grad: linear-gradient(135deg, #06b6d4, #0ea5e9 52%, #6366f1);
   }
-  .card.blue { --accent: #0ea5e9; --grad: linear-gradient(135deg, #06b6d4, #0ea5e9 52%, #6366f1); }
-  .card.teal { --accent: #0d9488; --grad: linear-gradient(135deg, #10b981, #14b8a6 52%, #0ea5e9); }
-  .card.violet { --accent: #7c3aed; --grad: linear-gradient(135deg, #8b5cf6, #6366f1 55%, #3b82f6); }
+  ${ACCENT_RULES}
   .card.editing { min-height: 460px; }
 
   /* Header ---------------------------------------------------------------- */
@@ -457,11 +462,21 @@ export const CARD_CSS = `
   .sched-name { font-size: 13px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sched-desc { font-size: 11px; line-height: 1.3; color: var(--ac-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sched-time { font-size: 15px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .time-tile .sched-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 12.5px;
+    line-height: 1.2;
+  }
   .time-tile .sched-icon {
     background: color-mix(in srgb, var(--ac-violet) 13%, transparent);
     color: color-mix(in oklab, var(--ac-violet) 74%, var(--ac-text));
   }
   .tile-chevron { flex: none; color: var(--ac-muted); --mdc-icon-size: 18px; }
+  /* En el bloque horario, la hora queda alineada abajo en ambos tiles. */
+  .sched-block.time .sched-desc,
+  .sched-block.time .sched-time { margin-top: auto; }
 
   /* Energy metrics --------------------------------------------------------- */
   .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -733,6 +748,22 @@ select.text-input option { background: var(--card-background-color, #ffffff); co
 .field-status.error { color: var(--error-color, #f44336); }
 .field-default { color: var(--secondary-text-color, #727272); opacity: 0.85; overflow-wrap: anywhere; }
 .field-default[hidden] { display: none; }
+
+/* Selector de color de acento */
+.color-swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0; }
+.swatch {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--sw-grad, var(--primary-color, #03a9f4)); color: #ffffff; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  transition: transform 0.1s ease, box-shadow 0.15s ease;
+}
+.swatch ha-icon { --mdc-icon-size: 18px; opacity: 0; transform: scale(0.6); transition: opacity 0.12s ease, transform 0.12s ease; }
+.swatch:hover { transform: scale(1.08); }
+.swatch:active { transform: scale(0.96); }
+.swatch:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+.swatch.active { box-shadow: 0 0 0 2px var(--card-background-color, #ffffff), 0 0 0 4px var(--sw-accent, var(--primary-color, #03a9f4)); }
+.swatch.active ha-icon { opacity: 1; transform: scale(1); }
 
 /* Filas con interruptor (secciones visibles) */
 .checks {
