@@ -681,8 +681,14 @@ class ApplianceCard extends HTMLElement {
     }
 
     if (!powerHtml && !botonHtml) return "";
-    // Enchufe y botón SwitchBot siempre a ancho completo, apilados en vertical.
-    return `<div class="controls">${powerHtml}${botonHtml}</div>`;
+    // Sección propia: el enchufe y el botón son controles manuales, no parte del programa.
+    // Ambos ocupan siempre el ancho completo y se apilan en vertical.
+    return `<section class="section">
+      <div class="section-head">
+        <h2 class="section-title">${esc(t(lang, "section_controls"))}</h2>
+      </div>
+      <div class="controls">${powerHtml}${botonHtml}</div>
+    </section>`;
   }
 
   _scheduleHTML(view, resolved, lang, editing) {

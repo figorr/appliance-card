@@ -292,7 +292,7 @@ export const CARD_CSS = `
   .seg:disabled { opacity: .5; }
 
   /* Controls --------------------------------------------------------------- */
-  .controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
+  .controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .control {
     position: relative;
     display: flex;
