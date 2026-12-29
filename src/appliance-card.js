@@ -736,10 +736,11 @@ class ApplianceCard extends HTMLElement {
       timeTiles.push(`<button type="button" class="sched time-tile${available ? " entity-link" : ""}" data-action="more-info" data-entity="${esc(e.hora)}" title="${esc(t(lang, "time_edit_title"))}"${available ? "" : " disabled"}>
         <span class="sched-top">
           <span class="sched-icon"><ha-icon icon="mdi:clock-outline"></ha-icon></span>
+          <span class="sched-time">${esc(view.hora.time || "--:--")}</span>
           <ha-icon class="tile-chevron" icon="mdi:chevron-right"></ha-icon>
         </span>
         <span class="sched-name">${esc(t(lang, "time_on"))}</span>
-        <span class="sched-time">${esc(view.hora.time || "--:--")}</span>
+        <span class="sched-desc">${esc(t(lang, "time_on_hint"))}</span>
       </button>`);
     }
 

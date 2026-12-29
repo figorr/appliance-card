@@ -461,22 +461,28 @@ export const CARD_CSS = `
   }
   .sched-name { font-size: 13px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sched-desc { font-size: 11px; line-height: 1.3; color: var(--ac-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sched-time { font-size: 15px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .time-tile .sched-name {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    font-size: 12.5px;
-    line-height: 1.2;
+  .time-tile .sched-top { justify-content: flex-start; gap: 8px; }
+  .time-tile .sched-time {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.3px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .time-tile .sched-icon {
     background: color-mix(in srgb, var(--ac-violet) 13%, transparent);
     color: color-mix(in oklab, var(--ac-violet) 74%, var(--ac-text));
   }
-  .tile-chevron { flex: none; color: var(--ac-muted); --mdc-icon-size: 18px; }
-  /* En el bloque horario, la hora queda alineada abajo en ambos tiles. */
-  .sched-block.time .sched-desc,
-  .sched-block.time .sched-time { margin-top: auto; }
+  .time-tile .sched-desc {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.25;
+  }
+  .tile-chevron { flex: none; margin-left: auto; color: var(--ac-muted); --mdc-icon-size: 18px; }
+  /* En el bloque horario, la descripción queda alineada abajo en ambos tiles. */
+  .sched-block.time .sched-desc { margin-top: auto; }
 
   /* Energy metrics --------------------------------------------------------- */
   .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -680,7 +686,7 @@ export const CARD_CSS = `
     .sched .mini-switch.on .mini-knob { transform: translateX(12px); }
     .sched-name { font-size: 12.5px; }
     .sched-desc { font-size: 10.5px; }
-    .sched-time { font-size: 14px; }
+    .time-tile .sched-time { font-size: 18px; }
   }
   @container (max-width: 290px) {
     .schedule { grid-template-columns: minmax(0, 1fr); }

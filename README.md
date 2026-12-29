@@ -43,7 +43,7 @@ Color de acento personalizado y editor visual:
 - **Botón SwitchBot opcional** (`entities.boton`): una pulsación por toque que llama a `switch.turn_on` y **se ilumina temporalmente** (~2,5 s) al pulsarlo. Si no se asigna entidad, el botón no aparece; si la entidad no está disponible, queda deshabilitado.
 - **Programación** dividida en dos bloques diferenciados:
   - **Programación mejores horas** (icono de billete): tiles `Hoy` y `Mañana`, que activan/desactivan sus `input_boolean` para que la automatización elija la mejor hora.
-  - **Programación horaria** (icono de reloj): tile `Horaria` y tile **Configurar hora de encendido**, que muestra el `input_datetime` y abre el diálogo nativo de Home Assistant (`hass-more-info`) para cambiar la hora de inicio.
+  - **Programación horaria** (icono de reloj): tile `Horaria` y tile **Hora de encendido**, con la hora en grande junto al icono, el texto `(para programación horaria)` debajo del título y apertura del diálogo nativo de Home Assistant (`hass-more-info`) para cambiar la hora de inicio del `input_datetime`.
 - **Color de acento configurable**: cada preset trae su color (Lavadora azul, Lavavajillas verde azulado, Personalizado violeta) y se puede cambiar por cualquiera de los **12 colores** de la paleta (`color:` en YAML o selector de muestras en el editor) para que varios electrodomésticos no repitan color.
 - **Consumo**: métricas 2×2 (potencia, consumo diario, consumo mensual y ciclos del mes) con apertura del historial al pulsar.
 - **Actualización optimista** con timeout de seguridad (8 s), aviso descartable si falla una llamada (9 s) y confirmación «Duraciones guardadas» (2,6 s).
@@ -151,7 +151,7 @@ entities:
 | `show_programs` | boolean | `true` | Muestra el selector de programa y las duraciones. |
 | `show_durations` | boolean | `true` | Muestra la píldora **Editar** y permite abrir el editor de duraciones. |
 | `show_controls` | boolean | `true` | Muestra los tiles de enchufe y botón. |
-| `show_schedule` | boolean | `true` | Muestra la programación (Hoy / Mañana / Horas y Hora ON). |
+| `show_schedule` | boolean | `true` | Muestra la programación (Hoy / Mañana y Horaria / Hora de encendido). |
 | `show_energy` | boolean | `true` | Muestra las métricas de consumo. |
 | `entities` | objeto | según preset | Sobrescribe cualquier entidad del preset. Un valor vacío (`""`) desactiva esa función. |
 
@@ -166,7 +166,7 @@ entities:
 | `auto_hoy` | `input_boolean` | `input_boolean.lavadora_auto_hoy` | `input_boolean.lavavajillas_auto_hoy` | Programación mejor hora hoy. |
 | `auto_manana` | `input_boolean` | `input_boolean.lavadora_auto_manana` | `input_boolean.lavavajillas_auto_manana` | Programación mejor hora mañana. |
 | `auto_horas` | `input_boolean` | `input_boolean.lavadora_horas` | `input_boolean.lavavajillas_horas` | Programación a hora fija. |
-| `hora` | `input_datetime` | `input_datetime.lavadora_horas` | `input_datetime.lavavajillas_horas` | Hora ON para el modo Horas. |
+| `hora` | `input_datetime` | `input_datetime.lavadora_horas` | `input_datetime.lavavajillas_horas` | Hora de encendido para la programación horaria. |
 | `potencia` | `sensor` | `sensor.lavadora_power` | `sensor.lavavajillas_power` | Potencia instantánea (W). |
 | `consumo_hoy` | `sensor` | `sensor.lavadora_consumo_diario` | `sensor.lavavajillas_consumo_diario` | Consumo diario (kWh). |
 | `consumo_mes` | `sensor` | `sensor.lavadora_consumo_mensual` | `sensor.lavavajillas_consumo_mensual` | Consumo mensual (kWh). |
@@ -197,14 +197,16 @@ El editor visual permite configurar todo sin tocar YAML:
 
 ## Cambios recientes
 
+- **v1.3.0**
+  - El tile de la hora de encendido muestra la hora en grande **junto al icono** (a su derecha) y, debajo del título `Hora de encendido`, la indicación `(para programación horaria)` con el mismo estilo que la descripción de `Horaria`.
+  - Traducciones: en `Start time` / `(for time scheduling)`; ca `Hora d'encesa` / `(per a programació horària)`.
 - **v1.2.0**
   - El tile `Horas` pasa a llamarse `Horaria` (en: `Fixed time`; ca: `Horària`).
-  - El tile `Hora ON` pasa a llamarse `Configurar hora de encendido`, con el texto en dos líneas y la hora alineada con el tile `Horaria`.
   - Nueva opción `color` con 12 colores de acento y selector de muestras en el editor; por defecto cada preset conserva su color.
 - **v1.1.0**
   - Gauge central más grande (172 px), proporcionado con el texto interior, y **solo informativo**: ya no abre la entidad `timer`.
   - Sin temporizador en marcha el gauge muestra `0h 00m` / `Restante`; la cuenta atrás aparece únicamente cuando el temporizador está activo o en pausa.
-  - Programación separada en dos bloques: **Programación mejores horas** (Hoy y Mañana, con icono de ahorro) y **Programación horaria** (Horas y Hora ON en formato tile).
+  - Programación separada en dos bloques: **Programación mejores horas** (Hoy y Mañana, con icono de ahorro) y **Programación horaria** (Horaria y Hora de encendido en formato tile).
   - Modo **Personalizado** (antes «Electrodoméstico» en el selector) con generador de entidades por prefijo para añadir secadora, horno u otros electrodomésticos.
 
 ## Desarrollo
