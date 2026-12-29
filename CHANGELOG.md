@@ -1,3 +1,10 @@
+# [1.5.0](https://github.com/figorr/appliance-card/compare/v1.4.0...v1.5.0) (2026-12-29)
+
+
+### Features
+
+* group plug and SwitchBot controls under a CONTROLES section ([ab172a5](https://github.com/figorr/appliance-card/commit/ab172a547f4f6aaa66aa84fb8a8aa7009d200735))
+
 # [1.4.0](https://github.com/figorr/appliance-card/compare/v1.3.0...v1.4.0) (2026-12-29)
 
 
