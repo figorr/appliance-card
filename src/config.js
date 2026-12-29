@@ -74,6 +74,44 @@ export function resolveConfig(config) {
   };
 }
 
+/** Convierte texto libre en un prefijo de entidad válido ("Secadora" → "secadora"). */
+export function normalizeEntityPrefix(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+/**
+ * Genera el mapa de entidades estándar a partir de un prefijo, siguiendo el
+ * mismo patrón que los presets (switch.<p>, timer.<p>_tiempo, …). Devuelve
+ * `null` si el prefijo queda vacío. El botón SwitchBot no se incluye.
+ */
+export function entitiesFromPrefix(prefix) {
+  const p = normalizeEntityPrefix(prefix);
+  if (!p) return null;
+  const plural = p.endsWith("s") ? p : /[aeiou]$/.test(p) ? `${p}s` : `${p}es`;
+  return {
+    power: `switch.${p}`,
+    timer: `timer.${p}_tiempo`,
+    programa: `input_select.${p}_programa`,
+    auto_hoy: `input_boolean.${p}_auto_hoy`,
+    auto_manana: `input_boolean.${p}_auto_manana`,
+    auto_horas: `input_boolean.${p}_horas`,
+    hora: `input_datetime.${p}_horas`,
+    potencia: `sensor.${p}_power`,
+    consumo_hoy: `sensor.${p}_consumo_diario`,
+    consumo_mes: `sensor.${p}_consumo_mensual`,
+    ciclos_mes: `counter.numero_${plural}_mes`,
+    duracion_normal_min: `input_number.${p}_normal_duracion_min`,
+    duracion_normal_seg: `input_number.${p}_normal_duracion_seg`,
+    duracion_express_min: `input_number.${p}_express_duracion_min`,
+    duracion_express_seg: `input_number.${p}_express_duracion_seg`,
+  };
+}
+
 /** Lista ordenada de claves de entidad relevantes para una configuración. */
 export function configuredEntityIds(resolved) {
   return Object.entries(resolved.entities || {})

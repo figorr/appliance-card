@@ -258,9 +258,11 @@ test("buildViewModel off state exposes duration of the selected program", () => 
   assert.equal(view.power.on, false);
   assert.equal(view.power.available, true);
 
+  // Con la lavadora apagada el gauge no muestra la duración: marca 0h 00m.
   const hero = heroInfo(view, now);
-  assert.equal(hero.kind, "duration");
-  assert.equal(hero.seconds, 5400);
+  assert.equal(hero.kind, "zero");
+  assert.equal(hero.seconds, undefined);
+  assert.equal(hero.progress, null);
   assert.equal(hero.tone, "idle");
 });
 
@@ -290,7 +292,7 @@ test("buildViewModel running from power alone without a timer", () => {
   const view = buildViewModel(lavadora, states, Date.now());
   assert.equal(view.status, "running");
   assert.equal(view.timer.active, false);
-  assert.equal(heroInfo(view).kind, "duration");
+  assert.equal(heroInfo(view).kind, "zero");
 });
 
 test("buildViewModel paused timer", () => {
@@ -397,7 +399,7 @@ test("buildViewModel handles missing entities and empty custom config", () => {
   });
   const timerOnly = buildViewModel(noPower, {}, Date.now());
   assert.equal(timerOnly.status, "off");
-  assert.equal(heroInfo(timerOnly).kind, "none");
+  assert.equal(heroInfo(timerOnly).kind, "zero");
 
   const empty = buildViewModel(resolveConfig({ preset: "custom" }), {}, Date.now());
   assert.equal(empty.configured, false);

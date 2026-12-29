@@ -18,7 +18,6 @@ import {
   escapeHtml,
   formatClockFromDate,
   formatCountdown,
-  formatDurationCompact,
   formatDurationLong,
   formatNumber,
   isSameLocalDay,
@@ -41,8 +40,12 @@ import { resolveLanguage, t } from "./translations.js";
 
 const esc = escapeHtml;
 
-const GAUGE_RADIUS = 54;
+const GAUGE_SIZE = 172;
+const GAUGE_CENTER = GAUGE_SIZE / 2;
+const GAUGE_RADIUS = 70;
 const GAUGE_CIRCUMFERENCE = 2 * Math.PI * GAUGE_RADIUS;
+/** Texto del temporizador cuando no hay ninguna cuenta atrás en marcha. */
+const IDLE_TIMER_TEXT = "0h 00m";
 
 const STATUS_META = {
   running: { tone: "green", key: "status_running" },
@@ -469,8 +472,7 @@ class ApplianceCard extends HTMLElement {
     return html;
   }
 
-  _heroHTML(view, lang, now, editing) {
-    const resolved = this._resolved();
+  _heroHTML(view, lang, now) {
     const hero = heroInfo(view, now);
     const tFn = (key, vars) => t(lang, key, vars);
     const cls = ["gauge-wrap", hero.tone];
@@ -520,11 +522,16 @@ class ApplianceCard extends HTMLElement {
       label = t(lang, "hero_best_hour");
       subIcon = "mdi:calendar-check-outline";
       subText = segments() || t(lang, "hero_programmed");
-    } else if (hero.kind === "duration") {
-      value = formatDurationCompact(hero.seconds);
-      label = t(lang, "hero_duration");
-      subIcon = "mdi:power-standby";
-      subText = t(lang, "hero_waiting");
+    } else if (hero.kind === "zero") {
+      value = IDLE_TIMER_TEXT;
+      label = t(lang, "hero_remaining");
+      if (view.status === "running") {
+        subIcon = "mdi:timer-outline";
+        subText = t(lang, "hero_running_untimed");
+      } else {
+        subIcon = "mdi:power-standby";
+        subText = t(lang, "hero_waiting");
+      }
     }
 
     const lenClass =
@@ -534,28 +541,20 @@ class ApplianceCard extends HTMLElement {
       ? GAUGE_CIRCUMFERENCE * (1 - arcProgress)
       : GAUGE_CIRCUMFERENCE;
 
-    const clickable = Boolean(
-      resolved.entities.timer && view.timer.status !== "missing" && !editing
-    );
-    const tag = clickable ? "button" : "div";
-    const attrs = clickable
-      ? ` type="button" data-action="more-info" data-entity="${esc(resolved.entities.timer)}" title="${esc(t(lang, "open_timer"))}"`
-      : "";
-    const wrapClass = `${cls.join(" ")}${clickable ? " entity-link" : ""}`;
-
+    // El gauge es solo informativo: no abre ninguna entidad.
     return `<section class="hero">
-      <${tag} class="${wrapClass}"${attrs}>
-        <svg class="gauge" viewBox="0 0 148 148" aria-hidden="true" focusable="false">
+      <div class="${cls.join(" ")}">
+        <svg class="gauge" viewBox="0 0 ${GAUGE_SIZE} ${GAUGE_SIZE}" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id="acGauge" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" class="ga"></stop>
               <stop offset="1" class="gb"></stop>
             </linearGradient>
           </defs>
-          <circle class="gauge-track" cx="74" cy="74" r="${GAUGE_RADIUS}"></circle>
+          <circle class="gauge-track" cx="${GAUGE_CENTER}" cy="${GAUGE_CENTER}" r="${GAUGE_RADIUS}"></circle>
           ${
             hasArc
-              ? `<circle class="gauge-arc" cx="74" cy="74" r="${GAUGE_RADIUS}" data-tick-arc style="stroke-dasharray:${GAUGE_CIRCUMFERENCE.toFixed(2)};stroke-dashoffset:${offset.toFixed(2)}"></circle>`
+              ? `<circle class="gauge-arc" cx="${GAUGE_CENTER}" cy="${GAUGE_CENTER}" r="${GAUGE_RADIUS}" data-tick-arc style="stroke-dasharray:${GAUGE_CIRCUMFERENCE.toFixed(2)};stroke-dashoffset:${offset.toFixed(2)}"></circle>`
               : ""
           }
         </svg>
@@ -563,7 +562,7 @@ class ApplianceCard extends HTMLElement {
           <span class="gauge-value${lenClass}"${counting ? " data-tick-value" : ""}>${esc(value)}</span>
           <span class="gauge-label">${esc(label)}</span>
         </span>
-      </${tag}>
+      </div>
       <div class="hero-sub">
         <ha-icon icon="${subIcon}"></ha-icon>
         <span>${esc(subText)}</span>
@@ -693,48 +692,65 @@ class ApplianceCard extends HTMLElement {
     const hasHora = Boolean(e.hora);
     if (!modes.length && !hasHora) return "";
 
-    let grid = "";
-    if (modes.length) {
-      const tiles = modes
-        .map((item) => {
-          const pending = this._pending[item.key];
-          const busy = Boolean(pending);
-          const on = pending ? Boolean(pending.value) : item.on;
-          const disabled = !item.available || editing;
-          const desc =
-            item.key === "auto_horas"
-              ? view.hora.time || t(lang, "fixed_time")
-              : t(lang, "best_hour");
-          return `<button type="button" class="sched entity-link${on ? " on" : ""}${busy ? " busy" : ""}" data-action="toggle-schedule" data-key="${esc(item.key)}" aria-pressed="${on}"${disabled ? " disabled" : ""}>
-            <span class="sched-top">
-              <span class="sched-icon"><ha-icon icon="${esc(item.icon)}"></ha-icon></span>
-              <span class="mini-switch${on ? " on" : ""}" aria-hidden="true"><span class="mini-knob"></span></span>
-            </span>
-            <span class="sched-name">${esc(t(lang, item.labelKey))}</span>
-            <span class="sched-desc">${esc(desc)}</span>
-          </button>`;
-        })
-        .join("");
-      grid = `<div class="schedule" style="--cols:${modes.length}">${tiles}</div>`;
-    }
+    const tile = (item) => {
+      const pending = this._pending[item.key];
+      const busy = Boolean(pending);
+      const on = pending ? Boolean(pending.value) : item.on;
+      const disabled = !item.available || editing;
+      const desc =
+        item.key === "auto_horas"
+          ? view.hora.time || t(lang, "fixed_time")
+          : t(lang, "best_hour");
+      return `<button type="button" class="sched entity-link${on ? " on" : ""}${busy ? " busy" : ""}" data-action="toggle-schedule" data-key="${esc(item.key)}" aria-pressed="${on}"${disabled ? " disabled" : ""}>
+        <span class="sched-top">
+          <span class="sched-icon"><ha-icon icon="${esc(item.icon)}"></ha-icon></span>
+          <span class="mini-switch${on ? " on" : ""}" aria-hidden="true"><span class="mini-knob"></span></span>
+        </span>
+        <span class="sched-name">${esc(t(lang, item.labelKey))}</span>
+        <span class="sched-desc">${esc(desc)}</span>
+      </button>`;
+    };
 
-    let horaRow = "";
+    const block = (kind, icon, titleKey, tiles) => {
+      if (!tiles.length) return "";
+      return `<div class="sched-block ${kind}">
+        <div class="sched-head">
+          <ha-icon icon="${icon}"></ha-icon>
+          <span>${esc(t(lang, titleKey))}</span>
+        </div>
+        <div class="schedule" style="--cols:${tiles.length}">${tiles.join("")}</div>
+      </div>`;
+    };
+
+    // Bloque 1: mejores horas (Hoy / Mañana), orientado al ahorro.
+    const bestTiles = modes
+      .filter((item) => item.key !== "auto_horas")
+      .map(tile);
+
+    // Bloque 2: programación horaria (Horas + Hora ON).
+    const timeTiles = modes
+      .filter((item) => item.key === "auto_horas")
+      .map(tile);
     if (hasHora) {
       const available = view.hora.available && !editing;
-      horaRow = `<button type="button" class="time-row${available ? " entity-link" : ""}" data-action="more-info" data-entity="${esc(e.hora)}" title="${esc(t(lang, "open_history"))}"${available ? "" : " disabled"}>
-        <ha-icon class="row-icon" icon="mdi:clock-outline"></ha-icon>
-        <span class="time-label">${esc(t(lang, "time_on"))}</span>
-        <span class="time-value">${esc(view.hora.time || "--:--")}</span>
-        <ha-icon class="row-edit" icon="mdi:chevron-right"></ha-icon>
-      </button>`;
+      timeTiles.push(`<button type="button" class="sched time-tile${available ? " entity-link" : ""}" data-action="more-info" data-entity="${esc(e.hora)}" title="${esc(t(lang, "time_edit_title"))}"${available ? "" : " disabled"}>
+        <span class="sched-top">
+          <span class="sched-icon"><ha-icon icon="mdi:clock-outline"></ha-icon></span>
+          <ha-icon class="tile-chevron" icon="mdi:chevron-right"></ha-icon>
+        </span>
+        <span class="sched-name">${esc(t(lang, "time_on"))}</span>
+        <span class="sched-time">${esc(view.hora.time || "--:--")}</span>
+      </button>`);
     }
+
+    const bestBlock = block("best", "mdi:cash-multiple", "schedule_best", bestTiles);
+    const timeBlock = block("time", "mdi:calendar-clock", "schedule_time", timeTiles);
 
     return `<section class="section">
       <div class="section-head">
         <h2 class="section-title">${esc(t(lang, "section_schedule"))}</h2>
       </div>
-      ${grid}
-      ${horaRow}
+      ${bestBlock}${timeBlock}
     </section>`;
   }
 
@@ -827,7 +843,7 @@ class ApplianceCard extends HTMLElement {
       </div>`;
     } else {
       body = [
-        this._heroHTML(view, lang, now, editing),
+        this._heroHTML(view, lang, now),
         this._programsHTML(view, resolved, lang, editing),
         this._controlsHTML(view, resolved, lang, editing),
         this._scheduleHTML(view, resolved, lang, editing),

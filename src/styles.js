@@ -144,27 +144,24 @@ export const CARD_CSS = `
   .note .icon-btn { width: 22px; height: 22px; margin: -2px -4px 0 0; }
 
   /* Hero ------------------------------------------------------------------- */
-  .hero { display: flex; flex-direction: column; align-items: center; margin-top: 14px; }
+  .hero { display: flex; flex-direction: column; align-items: center; margin-top: 10px; }
   .gauge-wrap {
     position: relative;
     display: block;
-    width: 148px;
-    height: 148px;
+    width: 172px;
+    height: 172px;
     margin: 0;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: transparent;
   }
-  .gauge-wrap.entity-link { cursor: pointer; }
-  .gauge-wrap.entity-link:hover:not(:disabled) { background: color-mix(in srgb, var(--ac-text) 4%, transparent); }
-  .gauge-wrap:disabled { cursor: default; }
   .gauge { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
-  .gauge-track { fill: none; stroke: var(--ac-fill-strong); stroke-width: 10; }
+  .gauge-track { fill: none; stroke: var(--ac-fill-strong); stroke-width: 11; }
   .gauge-arc {
     fill: none;
     stroke: url(#acGauge);
-    stroke-width: 10;
+    stroke-width: 11;
     stroke-linecap: round;
     transition: stroke-dashoffset .6s cubic-bezier(.22, .61, .36, 1);
   }
@@ -195,7 +192,7 @@ export const CARD_CSS = `
   .gauge-value.len-7 { font-size: 26px; letter-spacing: -0.6px; }
   .gauge-value.len-8 { font-size: 22px; letter-spacing: -0.4px; }
   .gauge-label {
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
     letter-spacing: .08em;
     text-transform: uppercase;
@@ -401,7 +398,23 @@ export const CARD_CSS = `
   .mini-switch.on .mini-knob { transform: translateX(14px); background: #fff; }
 
   /* Schedule --------------------------------------------------------------- */
-  .schedule { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; }
+  .sched-block + .sched-block { margin-top: 12px; }
+  .sched-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0 2px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    line-height: 1.3;
+    color: var(--ac-muted);
+  }
+  .sched-head ha-icon { flex: none; --mdc-icon-size: 14px; }
+  .sched-block.best .sched-head ha-icon { color: color-mix(in oklab, var(--ac-green) 72%, var(--ac-text)); }
+  .sched-block.time .sched-head ha-icon { color: color-mix(in oklab, var(--ac-violet) 72%, var(--ac-text)); }
+  .schedule { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 8px; }
   .sched {
     display: flex;
     flex-direction: column;
@@ -443,23 +456,12 @@ export const CARD_CSS = `
   }
   .sched-name { font-size: 13px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sched-desc { font-size: 11px; line-height: 1.3; color: var(--ac-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .time-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    margin-top: 8px;
-    padding: 9px 12px;
-    border: 0;
-    border-radius: 14px;
-    background: var(--ac-fill);
-    text-align: left;
+  .sched-time { font-size: 15px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .time-tile .sched-icon {
+    background: color-mix(in srgb, var(--ac-violet) 13%, transparent);
+    color: color-mix(in oklab, var(--ac-violet) 74%, var(--ac-text));
   }
-  .time-row ha-icon.row-icon { color: color-mix(in oklab, var(--ac-violet) 72%, var(--ac-text)); --mdc-icon-size: 17px; }
-  .time-label { font-size: 12.5px; font-weight: 500; }
-  .time-value { margin-left: auto; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .time-row ha-icon.row-edit { color: var(--ac-muted); --mdc-icon-size: 15px; }
-  .time-row:disabled { opacity: .5; }
+  .tile-chevron { flex: none; color: var(--ac-muted); --mdc-icon-size: 18px; }
 
   /* Energy metrics --------------------------------------------------------- */
   .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -663,6 +665,7 @@ export const CARD_CSS = `
     .sched .mini-switch.on .mini-knob { transform: translateX(12px); }
     .sched-name { font-size: 12.5px; }
     .sched-desc { font-size: 10.5px; }
+    .sched-time { font-size: 14px; }
   }
   @container (max-width: 290px) {
     .schedule { grid-template-columns: minmax(0, 1fr); }
@@ -789,6 +792,36 @@ select.text-input option { background: var(--card-background-color, #ffffff); co
 }
 details[open] > summary .chevron { transform: rotate(90deg); }
 .group-content { display: flex; flex-direction: column; gap: 10px; padding: 2px 12px 14px; }
+
+/* Generador de entidades por prefijo (modo Personalizado) */
+.prefix-box {
+  display: flex; flex-direction: column; gap: 7px; margin: 0 0 10px; padding: 12px;
+  border-radius: 12px; border: 1px dashed var(--divider-color, rgba(127, 127, 127, 0.4));
+  background: rgba(127, 127, 127, 0.05);
+}
+.prefix-box[hidden] { display: none; }
+.prefix-title {
+  display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600;
+  color: var(--primary-text-color, #212121);
+}
+.prefix-title ha-icon { --mdc-icon-size: 17px; color: var(--primary-color, #03a9f4); }
+.prefix-row { display: flex; align-items: stretch; gap: 8px; }
+.prefix-row .text-input { flex: 1; min-width: 0; }
+.prefix-button {
+  flex: none; padding: 0 14px; border: 0; border-radius: 8px; cursor: pointer;
+  background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #ffffff);
+  font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap;
+  transition: filter 0.15s ease;
+}
+.prefix-button:hover { filter: brightness(1.06); }
+.prefix-button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+.prefix-note { font-size: 11.5px; line-height: 1.4; color: var(--secondary-text-color, #727272); overflow-wrap: anywhere; }
+.prefix-note.warn { color: var(--warning-color, #ff9800); }
+.prefix-note[hidden] { display: none; }
+@media (max-width: 420px) {
+  .prefix-row { flex-direction: column; }
+  .prefix-button { padding: 10px 14px; }
+}
 
 .editor-footer { display: flex; justify-content: flex-end; }
 .reset-button {

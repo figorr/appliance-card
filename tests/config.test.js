@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { PRESET_ENTITIES } from "../src/constants.js";
 import {
   configuredEntityIds,
+  entitiesFromPrefix,
+  normalizeEntityPrefix,
   normalizePreset,
   presetDefaults,
   resolveConfig,
@@ -118,6 +120,74 @@ test("invalid config shapes are tolerated", () => {
 test("presetDefaults returns a copy-safe default map", () => {
   assert.equal(presetDefaults("lavavajillas").power, "switch.lavavajillas");
   assert.deepEqual(presetDefaults("custom"), {});
+});
+
+test("normalizeEntityPrefix produces valid entity prefixes", () => {
+  assert.equal(normalizeEntityPrefix("Secadora"), "secadora");
+  assert.equal(normalizeEntityPrefix("  Lavadora Cocina  "), "lavadora_cocina");
+  assert.equal(normalizeEntityPrefix("Rápido 30º"), "rapido_30");
+  assert.equal(normalizeEntityPrefix(""), "");
+  assert.equal(normalizeEntityPrefix(null), "");
+  assert.equal(normalizeEntityPrefix("!!!"), "");
+});
+
+test("entitiesFromPrefix generates the standard entity map", () => {
+  const entities = entitiesFromPrefix("Secadora");
+  assert.equal(entities.power, "switch.secadora");
+  assert.equal(entities.timer, "timer.secadora_tiempo");
+  assert.equal(entities.programa, "input_select.secadora_programa");
+  assert.equal(entities.auto_hoy, "input_boolean.secadora_auto_hoy");
+  assert.equal(entities.auto_manana, "input_boolean.secadora_auto_manana");
+  assert.equal(entities.auto_horas, "input_boolean.secadora_horas");
+  assert.equal(entities.hora, "input_datetime.secadora_horas");
+  assert.equal(entities.potencia, "sensor.secadora_power");
+  assert.equal(entities.consumo_hoy, "sensor.secadora_consumo_diario");
+  assert.equal(entities.consumo_mes, "sensor.secadora_consumo_mensual");
+  assert.equal(entities.ciclos_mes, "counter.numero_secadoras_mes");
+  assert.equal(entities.duracion_normal_min, "input_number.secadora_normal_duracion_min");
+  assert.equal(entities.duracion_normal_seg, "input_number.secadora_normal_duracion_seg");
+  assert.equal(entities.duracion_express_min, "input_number.secadora_express_duracion_min");
+  assert.equal(entities.duracion_express_seg, "input_number.secadora_express_duracion_seg");
+  assert.equal("boton" in entities, false);
+  // Every generated key must be a known entity role.
+  assert.deepEqual(Object.keys(entities).sort(), [
+    "auto_horas",
+    "auto_hoy",
+    "auto_manana",
+    "ciclos_mes",
+    "consumo_hoy",
+    "consumo_mes",
+    "duracion_express_min",
+    "duracion_express_seg",
+    "duracion_normal_min",
+    "duracion_normal_seg",
+    "hora",
+    "potencia",
+    "power",
+    "programa",
+    "timer",
+  ]);
+});
+
+test("entitiesFromPrefix pluralises the cycles counter name", () => {
+  assert.equal(entitiesFromPrefix("secadora").ciclos_mes, "counter.numero_secadoras_mes");
+  assert.equal(entitiesFromPrefix("horno").ciclos_mes, "counter.numero_hornos_mes");
+  assert.equal(entitiesFromPrefix("lavavajillas").ciclos_mes, "counter.numero_lavavajillas_mes");
+  assert.equal(entitiesFromPrefix("lavadora").ciclos_mes, "counter.numero_lavadoras_mes");
+  assert.equal(entitiesFromPrefix(""), null);
+  assert.equal(entitiesFromPrefix("   "), null);
+});
+
+test("prefix-generated entities resolve under the custom preset", () => {
+  const resolved = resolveConfig({
+    preset: "custom",
+    title: "Secadora",
+    entities: entitiesFromPrefix("secadora"),
+  });
+  assert.equal(resolved.title, "Secadora");
+  assert.equal(resolved.entities.power, "switch.secadora");
+  assert.equal(resolved.entities.boton, "");
+  assert.equal(resolved.entities.duracion_express_seg, "input_number.secadora_express_duracion_seg");
 });
 
 test("configuredEntityIds lists only non empty entities", () => {

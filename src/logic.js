@@ -290,9 +290,10 @@ export function buildViewModel(resolved, states = {}, now = Date.now()) {
 /**
  * Contenido del gauge central según el estado:
  *  - countdown: cuenta atrás del temporizador (activo o en pausa).
- *  - duration: duración configurada del programa seleccionado.
+ *  - zero: sin temporizador en marcha; la tarjeta muestra 0h 00m.
  *  - scheduled-time: hora fija de `input_datetime.*_horas`.
  *  - scheduled-day: Hoy / Mañana (mejor hora).
+ *  - unavailable: enchufe no disponible.
  */
 export function heroInfo(view, now = Date.now()) {
   if (view.status === "unavailable") {
@@ -333,16 +334,7 @@ export function heroInfo(view, now = Date.now()) {
     };
   }
 
-  if (view.currentDuration !== null) {
-    return {
-      kind: "duration",
-      seconds: view.currentDuration,
-      tone: "idle",
-      progress: null,
-    };
-  }
-
-  return { kind: "none", tone: "idle", progress: null };
+  return { kind: "zero", tone: "idle", progress: null };
 }
 
 /** Segmento legible del resumen de programación (sin prefijo). */

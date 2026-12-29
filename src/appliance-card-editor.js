@@ -9,7 +9,12 @@ import {
   PRESET_META,
   PRESETS,
 } from "./constants.js";
-import { presetDefaults, resolveConfig } from "./config.js";
+import {
+  entitiesFromPrefix,
+  normalizeEntityPrefix,
+  presetDefaults,
+  resolveConfig,
+} from "./config.js";
 import { escapeHtml, humanizeSlug } from "./format.js";
 import { EDITOR_CSS } from "./styles.js";
 import { resolveLanguage, t } from "./translations.js";
@@ -43,10 +48,23 @@ class ApplianceCardEditor extends HTMLElement {
     this._dlPrefix = `ac-dl-${Math.random().toString(36).slice(2, 8)}`;
     this._datalists = {};
     this._statusRaf = null;
+    this._prefixDraft = "";
+    this._prefixNote = null;
 
     this.shadowRoot.addEventListener("input", (ev) => this._handleInput(ev));
     this.shadowRoot.addEventListener("change", (ev) => this._handleChange(ev));
     this.shadowRoot.addEventListener("click", (ev) => this._handleClick(ev));
+    this.shadowRoot.addEventListener("keydown", (ev) => {
+      const target = ev.target;
+      if (
+        ev.key === "Enter" &&
+        target instanceof HTMLInputElement &&
+        "prefixInput" in target.dataset
+      ) {
+        ev.preventDefault();
+        this._applyPrefix();
+      }
+    });
     this.shadowRoot.addEventListener("focusin", (ev) => {
       const target = ev.target;
       if (target instanceof HTMLElement && target.dataset?.entityKey) {
@@ -117,10 +135,13 @@ class ApplianceCardEditor extends HTMLElement {
     const defaults = presetDefaults(resolved.preset);
     const dynamicKeys = this._dynamicKeys(resolved);
 
-    const presetOptions = PRESETS.map(
-      (preset) =>
-        `<option value="${preset}">${escapeHtml(L(PRESET_META[preset].titleKey))}</option>`
-    ).join("");
+    const presetOptions = PRESETS.map((preset) => {
+      const label =
+        preset === "custom"
+          ? L("preset_custom_option")
+          : L(PRESET_META[preset].titleKey);
+      return `<option value="${preset}">${escapeHtml(label)}</option>`;
+    }).join("");
 
     const languageOptions = LANGUAGES.map((code) => {
       const label = code === "auto" ? L("editor_language_auto") : LANGUAGE_NAMES[code] || code;
@@ -204,11 +225,25 @@ class ApplianceCardEditor extends HTMLElement {
         <div class="group-content">${extraFields}</div>
       </details>`;
 
+    const prefixBox = `
+      <div class="prefix-box" data-prefix-box hidden>
+        <div class="prefix-title">
+          <ha-icon icon="mdi:auto-fix"></ha-icon>
+          <span>${escapeHtml(L("editor_prefix_title"))}</span>
+        </div>
+        <div class="field-help">${escapeHtml(L("editor_prefix_helper"))}</div>
+        <div class="prefix-row">
+          <input class="text-input" type="text" data-prefix-input placeholder="${escapeHtml(L("editor_prefix_placeholder"))}" autocomplete="off" spellcheck="false" value="${escapeHtml(this._prefixDraft)}" />
+          <button type="button" class="prefix-button" data-action="apply-prefix">${escapeHtml(L("editor_prefix_button"))}</button>
+        </div>
+        <div class="prefix-note" data-prefix-note hidden></div>
+      </div>`;
+
     const entitiesSection = `
       <section>
         <h3 class="section-title">${escapeHtml(L("editor_entities"))}</h3>
         <div class="section-desc">${escapeHtml(L("editor_entities_desc"))}</div>
-        <div class="groups">${groupsHtml}${extraGroup}</div>
+        <div class="groups">${prefixBox}${groupsHtml}${extraGroup}</div>
       </section>`;
 
     const footer = `
@@ -330,6 +365,20 @@ class ApplianceCardEditor extends HTMLElement {
     const extraGroup = root.querySelector('[data-group="extra"]');
     if (extraGroup) extraGroup.hidden = currentDynamic.length === 0;
 
+    const prefixBox = root.querySelector("[data-prefix-box]");
+    if (prefixBox) prefixBox.hidden = current.preset !== "custom";
+    const prefixInput = root.querySelector("[data-prefix-input]");
+    if (prefixInput && prefixInput !== active) {
+      prefixInput.value = this._prefixDraft || "";
+    }
+    const prefixNote = root.querySelector("[data-prefix-note]");
+    if (prefixNote) {
+      const note = this._prefixNote;
+      prefixNote.hidden = !note;
+      prefixNote.textContent = note ? note.text : "";
+      prefixNote.className = `prefix-note${note && note.warn ? " warn" : ""}`;
+    }
+
     this._refreshStatuses();
   }
 
@@ -427,7 +476,12 @@ class ApplianceCardEditor extends HTMLElement {
   _handleInput(ev) {
     const target = ev.target;
     if (!(target instanceof HTMLInputElement)) return;
-    if (target.dataset.prop) {
+    if ("prefixInput" in target.dataset) {
+      this._prefixDraft = target.value;
+      this._prefixNote = null;
+      const note = this.shadowRoot.querySelector("[data-prefix-note]");
+      if (note) note.hidden = true;
+    } else if (target.dataset.prop) {
       this._setTopLevel(target.dataset.prop, target.value);
     } else if (target.dataset.entityKey) {
       this._setEntity(target.dataset.entityKey, target.value);
@@ -467,9 +521,48 @@ class ApplianceCardEditor extends HTMLElement {
 
   _handleClick(ev) {
     const el = ev.target instanceof Element ? ev.target.closest("[data-action]") : null;
-    if (!el || el.dataset.action !== "reset-entities") return;
+    if (!el) return;
+    if (el.dataset.action === "reset-entities") {
+      this._prefixNote = null;
+      this._updateConfig((cfg) => {
+        delete cfg.entities;
+      });
+      this._sync();
+    } else if (el.dataset.action === "apply-prefix") {
+      this._applyPrefix();
+    }
+  }
+
+  /** Rellena las entidades estándar a partir de un prefijo (modo Personalizado). */
+  _applyPrefix() {
+    const root = this.shadowRoot;
+    const input = root.querySelector("[data-prefix-input]");
+    const lang = this._lang();
+    const prefix = normalizeEntityPrefix(input ? input.value : this._prefixDraft);
+    const generated = entitiesFromPrefix(prefix);
+    if (!generated) {
+      this._prefixDraft = input ? input.value : "";
+      this._prefixNote = { text: t(lang, "editor_prefix_empty"), warn: true };
+      this._sync();
+      const nextInput = this.shadowRoot.querySelector("[data-prefix-input]");
+      if (nextInput) nextInput.focus();
+      return;
+    }
+
+    this._prefixDraft = prefix;
+    if (input) input.value = prefix;
+    this._prefixNote = {
+      text: t(lang, "editor_prefix_applied", { prefix }),
+      warn: false,
+    };
+    const current = resolveConfig(this._config);
+    const boton = current.entities.boton || "";
     this._updateConfig((cfg) => {
-      delete cfg.entities;
+      const entities = {};
+      if (boton) entities.boton = boton;
+      cfg.preset = "custom";
+      cfg.entities = { ...entities, ...generated };
+      if (!cfg.title) cfg.title = prefix.charAt(0).toUpperCase() + prefix.slice(1);
     });
     this._sync();
   }

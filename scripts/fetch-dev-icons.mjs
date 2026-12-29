@@ -40,6 +40,8 @@ const ICONS = [
   "calendar-month-outline",
   "counter",
   "chevron-right",
+  "cash-multiple",
+  "auto-fix",
   // Harness extras
   "refresh",
   "play-circle-outline",
