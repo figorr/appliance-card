@@ -425,6 +425,33 @@ test("lavavajillas without boton builds a view without power errors", () => {
   assert.equal(view.program, "Normal");
 });
 
+test("secadora preset builds a view from its own entities", () => {
+  const secadora = resolveConfig({ preset: "secadora" });
+  const now = new Date(2026, 0, 15, 10, 0, 0).getTime();
+  const states = {
+    "switch.secadora": st("on"),
+    "timer.secadora_tiempo": st("active", {
+      duration: "0:45:00",
+      finishes_at: new Date(now + 30 * 60000).toISOString(),
+    }),
+    "input_select.secadora_programa": st("Normal", { options: ["Normal", "Express"] }),
+    "input_number.secadora_normal_duracion_min": st("45", { min: 0, max: 120, step: 1 }),
+    "input_number.secadora_normal_duracion_seg": st("0", { min: 0, max: 59, step: 1 }),
+    "input_number.secadora_express_duracion_min": st("20", { min: 0, max: 120, step: 1 }),
+    "input_number.secadora_express_duracion_seg": st("0", { min: 0, max: 59, step: 1 }),
+  };
+  const view = buildViewModel(secadora, states, now);
+  assert.equal(view.status, "running");
+  assert.equal(view.program, "Normal");
+  assert.equal(view.currentDuration, 2700);
+  assert.equal(view.power.on, true);
+  assert.deepEqual(programChoices(secadora.entities, states).map((c) => c.value), ["Normal", "Express"]);
+  const hero = heroInfo(view, now);
+  assert.equal(hero.kind, "countdown");
+  assert.equal(Math.round(hero.seconds), 1800);
+  assert.ok(Math.abs(hero.progress - 1800 / 2700) < 1e-9);
+});
+
 test("scheduleSegment builds readable summaries", () => {
   const tr = (key, vars) => t("es", key, vars);
   const view = {

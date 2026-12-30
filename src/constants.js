@@ -15,11 +15,12 @@ export const CARD_TAG = "appliance-card";
 export const EDITOR_TAG = "appliance-card-editor";
 
 export const DEFAULT_PRESET = "lavadora";
-export const PRESETS = ["lavadora", "lavavajillas", "custom"];
+export const PRESETS = ["lavadora", "lavavajillas", "secadora", "custom"];
 
 export const PRESET_META = {
   lavadora: { titleKey: "preset_lavadora", icon: "mdi:washing-machine", tone: "blue" },
   lavavajillas: { titleKey: "preset_lavavajillas", icon: "mdi:dishwasher", tone: "teal" },
+  secadora: { titleKey: "preset_secadora", icon: "mdi:tumble-dryer", tone: "amber" },
   custom: { titleKey: "preset_custom", icon: "mdi:power-plug-outline", tone: "violet" },
 };
 
@@ -67,6 +68,7 @@ function presetEntities(prefix, boton, plural) {
 export const PRESET_ENTITIES = {
   lavadora: presetEntities("lavadora", "switch.boton_lavadora", "lavadoras"),
   lavavajillas: presetEntities("lavavajillas", "", "lavavajillas"),
+  secadora: presetEntities("secadora", "", "secadoras"),
   custom: {},
 };
 

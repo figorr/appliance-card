@@ -11,6 +11,7 @@ const ICONS = [
   // Presets and groups
   "washing-machine",
   "dishwasher",
+  "tumble-dryer",
   "power-plug-outline",
   "tune-variant",
   "calendar-clock",

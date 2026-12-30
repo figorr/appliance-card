@@ -16,6 +16,7 @@ import { CARD_CSS } from "../src/styles.js";
 test("normalizePreset falls back to lavadora", () => {
   assert.equal(normalizePreset(undefined), "lavadora");
   assert.equal(normalizePreset("  LAVAVAJILLAS "), "lavavajillas");
+  assert.equal(normalizePreset(" Secadora "), "secadora");
   assert.equal(normalizePreset("custom"), "custom");
   assert.equal(normalizePreset("tostadora"), "lavadora");
   assert.equal(normalizePreset(42), "lavadora");
@@ -47,6 +48,46 @@ test("lavavajillas preset uses its own entities and hides the button", () => {
   assert.equal(resolved.entities.hora, "input_datetime.lavavajillas_horas");
   assert.equal(resolved.entities.duracion_normal_min, "input_number.lavavajillas_normal_duracion_min");
   assert.equal(resolved.entities.ciclos_mes, "counter.numero_lavavajillas_mes");
+});
+
+test("secadora preset uses its own entities and hides the button", () => {
+  const resolved = resolveConfig({ preset: "secadora" });
+  assert.equal(resolved.preset, "secadora");
+  assert.equal(resolved.entities.power, "switch.secadora");
+  assert.equal(resolved.entities.boton, "");
+  assert.equal(resolved.entities.timer, "timer.secadora_tiempo");
+  assert.equal(resolved.entities.programa, "input_select.secadora_programa");
+  assert.equal(resolved.entities.auto_hoy, "input_boolean.secadora_auto_hoy");
+  assert.equal(resolved.entities.auto_manana, "input_boolean.secadora_auto_manana");
+  assert.equal(resolved.entities.auto_horas, "input_boolean.secadora_horas");
+  assert.equal(resolved.entities.hora, "input_datetime.secadora_horas");
+  assert.equal(resolved.entities.potencia, "sensor.secadora_power");
+  assert.equal(resolved.entities.consumo_hoy, "sensor.secadora_consumo_diario");
+  assert.equal(resolved.entities.consumo_mes, "sensor.secadora_consumo_mensual");
+  assert.equal(resolved.entities.ciclos_mes, "counter.numero_secadoras_mes");
+  assert.equal(resolved.entities.duracion_normal_min, "input_number.secadora_normal_duracion_min");
+  assert.equal(resolved.entities.duracion_normal_seg, "input_number.secadora_normal_duracion_seg");
+  assert.equal(resolved.entities.duracion_express_min, "input_number.secadora_express_duracion_min");
+  assert.equal(resolved.entities.duracion_express_seg, "input_number.secadora_express_duracion_seg");
+  assert.equal(resolved.color, "");
+  // Optional button can still be assigned to the dryer.
+  const withBoton = resolveConfig({
+    preset: "secadora",
+    entities: { boton: "switch.boton_secadora" },
+  });
+  assert.equal(withBoton.entities.boton, "switch.boton_secadora");
+});
+
+test("named presets match the entity prefix generator", () => {
+  for (const preset of ["lavadora", "lavavajillas", "secadora"]) {
+    const generated = entitiesFromPrefix(preset);
+    const stored = PRESET_ENTITIES[preset];
+    assert.equal(stored.boton, preset === "lavadora" ? "switch.boton_lavadora" : "");
+    for (const [key, value] of Object.entries(generated)) {
+      assert.equal(stored[key], value, `${preset}.${key}`);
+    }
+  }
+  assert.deepEqual(Object.keys(PRESET_ENTITIES), ["lavadora", "lavavajillas", "secadora", "custom"]);
 });
 
 test("entities override preset values and empty strings disable features", () => {

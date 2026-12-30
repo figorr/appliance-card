@@ -48,8 +48,8 @@ customElements.define("ha-icon", MockHaIcon);
 
 // --- Mock Home Assistant data ----------------------------------------------
 
-const prefix = preset === "lavavajillas" ? "lavavajillas" : "lavadora";
-const plural = prefix === "lavadora" ? "lavadoras" : "lavavajillas";
+const prefix = ["lavavajillas", "secadora"].includes(preset) ? preset : "lavadora";
+const plural = { lavadora: "lavadoras", lavavajillas: "lavavajillas", secadora: "secadoras" }[prefix];
 const capitalized = prefix.charAt(0).toUpperCase() + prefix.slice(1);
 
 const IDS = {
@@ -74,7 +74,7 @@ const IDS = {
 function presetEntities() {
   return {
     power: IDS.power,
-    boton: preset === "lavavajillas" ? "" : IDS.boton,
+    boton: preset === "lavadora" ? IDS.boton : "",
     timer: IDS.timer,
     programa: IDS.programa,
     auto_hoy: IDS.auto_hoy,

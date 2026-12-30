@@ -853,6 +853,11 @@ details[open] > summary .chevron { transform: rotate(90deg); }
 .prefix-note { font-size: 11.5px; line-height: 1.4; color: var(--secondary-text-color, #727272); overflow-wrap: anywhere; }
 .prefix-note.warn { color: var(--warning-color, #ff9800); }
 .prefix-note[hidden] { display: none; }
+.add-program {
+  display: flex; flex-direction: column; gap: 7px; margin-top: 2px; padding-top: 12px;
+  border-top: 1px dashed var(--divider-color, rgba(127, 127, 127, 0.3));
+}
+.group-content > .add-program:first-child { margin-top: 0; padding-top: 2px; border-top: 0; }
 @media (max-width: 420px) {
   .prefix-row { flex-direction: column; }
   .prefix-button { padding: 10px 14px; }

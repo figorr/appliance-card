@@ -1,6 +1,6 @@
 # Appliance Card
 
-Tarjeta de Home Assistant para **controlar y monitorizar lavadora y lavavajillas** (o cualquier electrodoméstico con Shelly Plug S, temporizador, selector de programa y programación automática).
+Tarjeta de Home Assistant para **controlar y monitorizar lavadora, lavavajillas y secadora** (o cualquier electrodoméstico con Shelly Plug S, temporizador, selector de programa y programación automática).
 
 <img src="https://raw.githubusercontent.com/figorr/appliance-card/main/docs/preview-light.png" width="340" alt="Appliance Card en tema claro"> <img src="https://raw.githubusercontent.com/figorr/appliance-card/main/docs/preview-dark.png" width="340" alt="Appliance Card en tema oscuro">
 
@@ -12,9 +12,10 @@ Tarjeta de Home Assistant para **controlar y monitorizar lavadora y lavavajillas
 - Selector de programa con la duración de cada uno y **píldora «Editar»** que abre un editor de duraciones integrado (`− / +` y edición numérica, Guardar / Cancelar). Solo escribe las entidades modificadas.
 - Sección **Controles**: enchufe con potencia instantánea y **botón SwitchBot opcional** que se ilumina al pulsarlo; ambos ocupan todo el ancho, con el botón debajo del enchufe.
 - Programación en dos bloques: **Programación mejores horas** (Hoy y Mañana, con icono de ahorro) y **Programación horaria** (tile «Horaria» y tile «Hora de encendido», con la hora junto al icono y la indicación «(para programación horaria)», que abre el diálogo nativo de Home Assistant).
-- **Color de acento configurable**: 12 colores disponibles en el editor (o con `color:` en YAML); por defecto cada preset usa el suyo (azul, verde azulado o violeta) para distinguir varios electrodomésticos.
+- **Color de acento configurable**: 12 colores disponibles en el editor (o con `color:` en YAML); por defecto cada preset usa el suyo (lavadora azul, lavavajillas verde azulado, secadora ámbar, personalizado violeta) para distinguir varios electrodomésticos.
 - Métricas 2×2: potencia, consumo diario, consumo mensual y ciclos del mes.
-- Presets `lavadora` y `lavavajillas` (YAML mínimo: `type: custom:appliance-card`), modo **Personalizado** con generador de entidades por prefijo para añadir secadora, horno u otros electrodomésticos, título, icono y secciones configurables.
+- Presets `lavadora`, `lavavajillas` y `secadora` (YAML mínimo: `type: custom:appliance-card`), modo **Personalizado** con generador de entidades por prefijo para horno u otros electrodomésticos, título, icono, color y secciones configurables.
+- **Programas ilimitados**: añade opciones al `input_select` del electrodoméstico y sus duraciones desde el editor (**Otros programas → Añadir programa**) o en `entities:` (`duracion_<slug>_min` / `_seg`).
 - Editor visual con grupos plegables, autocompletado de entidades y estado actual.
 - Traducciones en español, inglés y catalán; tema claro/oscuro y diseño adaptable al ancho de la tarjeta.
 - No modifica automatizaciones ni flujos de Node-RED: solo lee y escribe las entidades existentes.
@@ -29,11 +30,12 @@ Tarjeta de Home Assistant para **controlar y monitorizar lavadora y lavavajillas
 type: custom:appliance-card
 ```
 
-Para el lavavajillas:
+Para el lavavajillas o la secadora:
 
 ```yaml
 type: custom:appliance-card
 preset: lavavajillas
+# preset: secadora
 ```
 
 Consulta el [README completo](https://github.com/figorr/appliance-card#readme) para ver todas las entidades, opciones y el banco de pruebas de desarrollo.

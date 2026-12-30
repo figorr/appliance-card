@@ -16,7 +16,7 @@ import {
   presetDefaults,
   resolveConfig,
 } from "./config.js";
-import { escapeHtml, humanizeSlug } from "./format.js";
+import { escapeHtml, humanizeSlug, slugifyProgram } from "./format.js";
 import { EDITOR_CSS } from "./styles.js";
 import { resolveLanguage, t } from "./translations.js";
 
@@ -36,6 +36,16 @@ function stateLabel(lang, state) {
   return label === key ? String(state ?? "") : label;
 }
 
+/** Prefijo de entidades del electrodoméstico (switch.<prefijo> o input_select.<prefijo>_programa). */
+function entityPrefix(entities) {
+  const power = String(entities?.power || "");
+  const powerMatch = /^switch\.(.+)$/.exec(power);
+  if (powerMatch) return powerMatch[1];
+  const programa = String(entities?.programa || "");
+  const programMatch = /^input_select\.(.+)_programa$/.exec(programa);
+  return programMatch ? programMatch[1] : "";
+}
+
 class ApplianceCardEditor extends HTMLElement {
   constructor() {
     super();
@@ -51,19 +61,21 @@ class ApplianceCardEditor extends HTMLElement {
     this._statusRaf = null;
     this._prefixDraft = "";
     this._prefixNote = null;
+    this._programDraft = "";
+    this._programNote = null;
 
     this.shadowRoot.addEventListener("input", (ev) => this._handleInput(ev));
     this.shadowRoot.addEventListener("change", (ev) => this._handleChange(ev));
     this.shadowRoot.addEventListener("click", (ev) => this._handleClick(ev));
     this.shadowRoot.addEventListener("keydown", (ev) => {
       const target = ev.target;
-      if (
-        ev.key === "Enter" &&
-        target instanceof HTMLInputElement &&
-        "prefixInput" in target.dataset
-      ) {
+      if (ev.key !== "Enter" || !(target instanceof HTMLInputElement)) return;
+      if ("prefixInput" in target.dataset) {
         ev.preventDefault();
         this._applyPrefix();
+      } else if ("programInput" in target.dataset) {
+        ev.preventDefault();
+        this._addProgram();
       }
     });
     this.shadowRoot.addEventListener("focusin", (ev) => {
@@ -206,11 +218,39 @@ class ApplianceCardEditor extends HTMLElement {
         <div class="checks">${toggles}</div>
       </section>`;
 
+    const extraFields = dynamicKeys
+      .map((key) => this._renderField(key, lang, defaults, true))
+      .join("");
+    const showExtra =
+      resolved.preset !== "custom" ||
+      Boolean(resolved.entities.programa) ||
+      dynamicKeys.length > 0;
+    const addProgram = `
+      <div class="add-program">
+        <div class="field-help">${escapeHtml(L("editor_add_program_helper"))}</div>
+        <div class="prefix-row">
+          <input class="text-input" type="text" data-program-input placeholder="${escapeHtml(L("editor_add_program_placeholder"))}" autocomplete="off" value="${escapeHtml(this._programDraft)}" />
+          <button type="button" class="prefix-button" data-action="add-program">${escapeHtml(L("editor_add_program_button"))}</button>
+        </div>
+        <div class="prefix-note" data-program-note hidden></div>
+      </div>`;
+    const extraGroup = `
+      <details class="group" data-group="extra"${showExtra ? " open" : " hidden"}>
+        <summary class="group-summary">
+          <span class="group-title">
+            <span class="group-icon"><ha-icon icon="mdi:timer-cog-outline"></ha-icon></span>
+            ${escapeHtml(L("editor_group_extra"))}
+          </span>
+          <span class="group-tail"><span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span></span>
+        </summary>
+        <div class="group-content">${extraFields}${addProgram}</div>
+      </details>`;
+
     const groupsHtml = ENTITY_GROUPS.map((group) => {
       const fields = group.keys
         .map((key) => this._renderField(key, lang, defaults, false))
         .join("");
-      return `
+      const block = `
         <details class="group" data-group="${group.id}"${group.id === "main" ? " open" : ""}>
           <summary class="group-summary">
             <span class="group-title">
@@ -221,22 +261,8 @@ class ApplianceCardEditor extends HTMLElement {
           </summary>
           <div class="group-content">${fields}</div>
         </details>`;
+      return group.id === "program" ? `${block}${extraGroup}` : block;
     }).join("");
-
-    const extraFields = dynamicKeys
-      .map((key) => this._renderField(key, lang, defaults, true))
-      .join("");
-    const extraGroup = `
-      <details class="group" data-group="extra"${dynamicKeys.length ? "" : " hidden"}>
-        <summary class="group-summary">
-          <span class="group-title">
-            <span class="group-icon"><ha-icon icon="mdi:timer-cog-outline"></ha-icon></span>
-            ${escapeHtml(L("editor_group_extra"))}
-          </span>
-          <span class="group-tail"><span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span></span>
-        </summary>
-        <div class="group-content">${extraFields}</div>
-      </details>`;
 
     const prefixBox = `
       <div class="prefix-box" data-prefix-box hidden>
@@ -256,7 +282,7 @@ class ApplianceCardEditor extends HTMLElement {
       <section>
         <h3 class="section-title">${escapeHtml(L("editor_entities"))}</h3>
         <div class="section-desc">${escapeHtml(L("editor_entities_desc"))}</div>
-        <div class="groups">${prefixBox}${groupsHtml}${extraGroup}</div>
+        <div class="groups">${prefixBox}${groupsHtml}</div>
       </section>`;
 
     const footer = `
@@ -383,7 +409,23 @@ class ApplianceCardEditor extends HTMLElement {
     });
 
     const extraGroup = root.querySelector('[data-group="extra"]');
-    if (extraGroup) extraGroup.hidden = currentDynamic.length === 0;
+    if (extraGroup) {
+      extraGroup.hidden =
+        current.preset === "custom" &&
+        !current.entities.programa &&
+        currentDynamic.length === 0;
+    }
+    const programInput = root.querySelector("[data-program-input]");
+    if (programInput && programInput !== active) {
+      programInput.value = this._programDraft || "";
+    }
+    const programNote = root.querySelector("[data-program-note]");
+    if (programNote) {
+      const note = this._programNote;
+      programNote.hidden = !note;
+      programNote.textContent = note ? note.text : "";
+      programNote.className = `prefix-note${note && note.warn ? " warn" : ""}`;
+    }
 
     const prefixBox = root.querySelector("[data-prefix-box]");
     if (prefixBox) prefixBox.hidden = current.preset !== "custom";
@@ -496,7 +538,12 @@ class ApplianceCardEditor extends HTMLElement {
   _handleInput(ev) {
     const target = ev.target;
     if (!(target instanceof HTMLInputElement)) return;
-    if ("prefixInput" in target.dataset) {
+    if ("programInput" in target.dataset) {
+      this._programDraft = target.value;
+      this._programNote = null;
+      const note = this.shadowRoot.querySelector("[data-program-note]");
+      if (note) note.hidden = true;
+    } else if ("prefixInput" in target.dataset) {
       this._prefixDraft = target.value;
       this._prefixNote = null;
       const note = this.shadowRoot.querySelector("[data-prefix-note]");
@@ -550,13 +597,65 @@ class ApplianceCardEditor extends HTMLElement {
       this._sync();
     } else if (el.dataset.action === "reset-entities") {
       this._prefixNote = null;
+      this._programNote = null;
       this._updateConfig((cfg) => {
         delete cfg.entities;
       });
       this._sync();
     } else if (el.dataset.action === "apply-prefix") {
       this._applyPrefix();
+    } else if (el.dataset.action === "add-program") {
+      this._addProgram();
     }
+  }
+
+  /** Añade un programa extra con sus dos entidades de duración (min/seg). */
+  _addProgram() {
+    const root = this.shadowRoot;
+    const input = root.querySelector("[data-program-input]");
+    const lang = this._lang();
+    const rawName = String(input ? input.value : this._programDraft || "").trim();
+
+    if (!rawName) {
+      this._programDraft = input ? input.value : "";
+      this._programNote = { text: t(lang, "editor_add_program_empty"), warn: true };
+      this._sync();
+      this.shadowRoot.querySelector("[data-program-input]")?.focus();
+      return;
+    }
+
+    const slug = slugifyProgram(rawName);
+    const resolved = resolveConfig(this._config);
+    const minKey = `duracion_${slug}_min`;
+    const segKey = `duracion_${slug}_seg`;
+    if (resolved.entities[minKey] || resolved.entities[segKey]) {
+      this._programDraft = rawName;
+      this._programNote = {
+        text: t(lang, "editor_add_program_exists", { name: rawName }),
+        warn: true,
+      };
+      this._sync();
+      return;
+    }
+
+    const prefix = entityPrefix(resolved.entities);
+    const minEntity = prefix ? `input_number.${prefix}_${slug}_duracion_min` : "";
+    const segEntity = prefix ? `input_number.${prefix}_${slug}_duracion_seg` : "";
+    this._programDraft = "";
+    this._programNote = {
+      text: t(lang, "editor_add_program_added", { name: rawName }),
+      warn: false,
+    };
+    this._updateConfig((cfg) => {
+      const entities =
+        cfg.entities && typeof cfg.entities === "object" && !Array.isArray(cfg.entities)
+          ? { ...cfg.entities }
+          : {};
+      entities[minKey] = minEntity;
+      entities[segKey] = segEntity;
+      cfg.entities = entities;
+    });
+    this._sync();
   }
 
   /** Rellena las entidades estándar a partir de un prefijo (modo Personalizado). */
@@ -577,6 +676,7 @@ class ApplianceCardEditor extends HTMLElement {
 
     this._prefixDraft = prefix;
     if (input) input.value = prefix;
+    this._programNote = null;
     this._prefixNote = {
       text: t(lang, "editor_prefix_applied", { prefix }),
       warn: false,
@@ -596,6 +696,8 @@ class ApplianceCardEditor extends HTMLElement {
   _setPreset(next) {
     const current = resolveConfig(this._config);
     if (next === current.preset) return;
+    this._programNote = null;
+    this._programDraft = "";
     if (next === "custom") {
       const preserved = {};
       for (const [key, value] of Object.entries(current.entities)) {
