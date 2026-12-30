@@ -1,3 +1,10 @@
+# [1.7.0](https://github.com/figorr/appliance-card/compare/v1.6.0...v1.7.0) (2026-12-30)
+
+
+### Features
+
+* add collapsible sections with per-user remembered state ([bec1186](https://github.com/figorr/appliance-card/commit/bec1186e6fd7fb8a1c2eed9888da2ca1cf330c6e))
+
 # [1.6.0](https://github.com/figorr/appliance-card/compare/v1.5.0...v1.6.0) (2026-12-30)
 
 
