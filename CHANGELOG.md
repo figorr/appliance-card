@@ -1,3 +1,10 @@
+# [1.8.0](https://github.com/figorr/appliance-card/compare/v1.7.0...v1.8.0) (2026-12-30)
+
+
+### Features
+
+* remember collapsed sections independently per view ([9b9d1dd](https://github.com/figorr/appliance-card/commit/9b9d1ddbf539d336ede56806075e8b1cdf4ec373))
+
 # [1.7.0](https://github.com/figorr/appliance-card/compare/v1.6.0...v1.7.0) (2026-12-30)
 
 
