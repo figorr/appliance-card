@@ -1,3 +1,10 @@
+# [1.6.0](https://github.com/figorr/appliance-card/compare/v1.5.0...v1.6.0) (2026-12-30)
+
+
+### Features
+
+* add secadora preset and editor support for adding extra programs ([00a5826](https://github.com/figorr/appliance-card/commit/00a5826db7ef8fabd0bc8eb5bcf31b2913a04f9b))
+
 # [1.5.0](https://github.com/figorr/appliance-card/compare/v1.4.0...v1.5.0) (2026-12-29)
 
 
