@@ -85,7 +85,7 @@
   "editor_collapsed_desc": "Choose which sections start collapsed by default. Each user can then collapse or expand them by tapping their header and the preference is remembered across their devices.",
   "editor_storage_key": "Remembered state key",
   "editor_storage_key_placeholder": "Automatic (per card)",
-  "editor_storage_key_helper": "Optional. Each card remembers its own collapsed state based on its appliance type and main entity. Use the same key on several cards if you want them to share the state.",
+  "editor_storage_key_helper": "Optional. If left empty, each card remembers its own collapsed state based on its appliance type, main entity and view (so the same card in two views stays independent). Use the same key on several cards or views if you want them to share the state.",
   "editor_show_programs": "Program and durations",
   "editor_show_durations": "Allow editing durations",
   "editor_show_controls": "Plug and button",

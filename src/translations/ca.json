@@ -85,7 +85,7 @@
   "editor_collapsed_desc": "Tria quines seccions comencen plegades per defecte. Després cada usuari pot plegar-les o desplegar-les prement la seva capçalera i la seva preferència es recorda a tots els seus dispositius.",
   "editor_storage_key": "Clau d'estat recordat",
   "editor_storage_key_placeholder": "Automàtic (per targeta)",
-  "editor_storage_key_helper": "Opcional. Cada targeta recorda el seu propi plegat segons el seu tipus d'electrodomèstic i entitat principal. Escriu la mateixa clau en diverses targetes si vols que comparteixin l'estat.",
+  "editor_storage_key_helper": "Opcional. Si es deixa buit, cada targeta recorda el seu propi plegat segons el seu tipus d'electrodomèstic, entitat principal i vista (així la mateixa targeta en dues vistes és independent). Escriu la mateixa clau en diverses targetes o vistes si vols que comparteixin l'estat.",
   "editor_show_programs": "Programa i durades",
   "editor_show_durations": "Permetre editar les durades",
   "editor_show_controls": "Endoll i botó",

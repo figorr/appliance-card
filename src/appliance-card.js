@@ -103,6 +103,7 @@ class ApplianceCard extends HTMLElement {
     this._prefsLoading = false;
     this._prefsToken = 0;
     this._prefsCleared = {};
+    this._onLocationChanged = () => this._handleLocationChange();
 
     // Duration editor overlay state
     this._editing = false;
@@ -125,10 +126,18 @@ class ApplianceCard extends HTMLElement {
     if (!this._ticker) {
       this._ticker = setInterval(() => this._tick(), 1000);
     }
+    window.addEventListener("location-changed", this._onLocationChanged);
+    // Si la tarjeta se reutiliza en otra vista, su clave recordada cambia.
+    if (this._hass && this._prefsKey !== this._storageKey()) {
+      this._sectionOpen = emptySectionState();
+      this._initSectionPrefs();
+      this._renderedSignature = null;
+    }
     this._renderIfChanged();
   }
 
   disconnectedCallback() {
+    window.removeEventListener("location-changed", this._onLocationChanged);
     if (this._ticker) {
       clearInterval(this._ticker);
       this._ticker = null;
@@ -298,10 +307,22 @@ class ApplianceCard extends HTMLElement {
     return this._config[`${key}_collapsed`] !== true;
   }
 
+  /** Ruta de la vista actual (dashboard/vista), sin barras finales. */
+  _viewKey() {
+    try {
+      const path = window.location?.pathname || "";
+      return path.replace(/\/+$/, "") || "/";
+    } catch {
+      return "";
+    }
+  }
+
   /**
    * Clave de datos de usuario / localStorage. Si no se indica `storage_key`,
-   * cada tarjeta usa una clave propia derivada de su preset y entidad
-   * principal para que varios electrodomésticos no compartan estado.
+   * cada tarjeta usa una clave propia derivada de su preset, su entidad
+   * principal y la ruta de la vista actual: así la misma tarjeta en dos vistas
+   * distintas recuerda estados independientes. Un `storage_key` explícito
+   * comparte estado entre las tarjetas que usen la misma clave.
    */
   _storageKey() {
     const raw =
@@ -316,7 +337,18 @@ class ApplianceCard extends HTMLElement {
       resolved.entities.timer ||
       resolved.title ||
       "default";
-    return `${SECTIONS_STORAGE_PREFIX}:${resolved.preset}:${anchor}`;
+    const view = this._viewKey();
+    return `${SECTIONS_STORAGE_PREFIX}:${resolved.preset}:${anchor}${view ? `:${view}` : ""}`;
+  }
+
+  /** Al cambiar de vista (navegación SPA) recalcula la clave si es necesario. */
+  _handleLocationChange() {
+    if (!this._hass) return;
+    if (this._prefsKey === this._storageKey()) return;
+    this._sectionOpen = emptySectionState();
+    this._initSectionPrefs();
+    this._renderedSignature = null;
+    this._renderIfChanged();
   }
 
   /** Deja solo secciones conocidas con valores booleanos; desenvuelve `{ value }`. */
