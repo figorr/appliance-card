@@ -118,6 +118,11 @@ export const BOTON_HIGHLIGHT_MS = 2500;
 /** Tiempo que se muestra el aviso de duraciones guardadas. */
 export const SAVED_NOTE_MS = 2600;
 
+/** Secciones plegables, en orden de visualización. */
+export const SECTION_KEYS = ["programs", "controls", "schedule", "energy"];
+/** Prefijo de la clave de datos de usuario / localStorage con el estado plegado. */
+export const SECTIONS_STORAGE_PREFIX = "appliance-card-sections";
+
 /**
  * Incremento de los botones −/+ del editor de duraciones. La edición numérica
  * directa y el valor final se ajustan al min/max/step reales del input_number.

@@ -219,6 +219,29 @@ function buildStates(vals) {
 const calls = [];
 window.__calls = calls;
 
+// --- Mock Home Assistant per-user frontend data (frontend/get|set_user_data) ---
+// Stored apart from the card's own localStorage cache to emulate the HA profile
+// (so tests can clear the local cache and check that the profile state is used).
+const USER_DATA_KEY = "ac-dev-user-data";
+const wsCalls = [];
+window.__wsCalls = wsCalls;
+
+function readUserData() {
+  try {
+    return JSON.parse(window.localStorage.getItem(USER_DATA_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function writeUserData(store) {
+  try {
+    window.localStorage.setItem(USER_DATA_KEY, JSON.stringify(store));
+  } catch {
+    /* ignore */
+  }
+}
+
 const hass = {
   language: lang,
   locale: { language: { es: "es-ES", en: "en-GB", ca: "ca-ES" }[lang] || "es-ES" },
@@ -231,7 +254,21 @@ const hass = {
     applyService(domain, service, data);
     pushHass();
   },
-  callWS: async () => ({}),
+  callWS: async (msg = {}) => {
+    wsCalls.push({ type: msg.type, key: msg.key, value: msg.value });
+    if (msg.type === "frontend/get_user_data") {
+      const store = readUserData();
+      return { value: msg.key in store ? store[msg.key] : null };
+    }
+    if (msg.type === "frontend/set_user_data") {
+      const store = readUserData();
+      if (msg.value === null || msg.value === undefined) delete store[msg.key];
+      else store[msg.key] = msg.value;
+      writeUserData(store);
+      return null;
+    }
+    return {};
+  },
   connection: { subscribeEvents: async () => () => {}, subscribeMessage: async () => () => {} },
 };
 window.__hass = hass;

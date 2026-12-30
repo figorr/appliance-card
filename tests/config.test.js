@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { ACCENT_COLORS, PRESET_ENTITIES } from "../src/constants.js";
+import {
+  ACCENT_COLORS,
+  PRESET_ENTITIES,
+  SECTION_KEYS,
+  SECTIONS_STORAGE_PREFIX,
+} from "../src/constants.js";
 import {
   configuredEntityIds,
   entitiesFromPrefix,
@@ -188,6 +193,18 @@ test("color option is normalised against the palette", () => {
   assert.equal(resolveConfig({ color: "pink" }).color, "pink");
   assert.equal(resolveConfig({ color: "nope" }).color, "");
   assert.equal(resolveConfig({ preset: "lavavajillas", color: "orange" }).color, "orange");
+});
+
+test("collapsible section keys and storage prefix are defined", () => {
+  assert.deepEqual(SECTION_KEYS, ["programs", "controls", "schedule", "energy"]);
+  assert.equal(SECTIONS_STORAGE_PREFIX, "appliance-card-sections");
+});
+
+test("storage_key is trimmed and defaults to empty", () => {
+  assert.equal(resolveConfig({}).storage_key, "");
+  assert.equal(resolveConfig({ storage_key: "  salon  " }).storage_key, "salon");
+  assert.equal(resolveConfig({ storage_key: 12 }).storage_key, "");
+  assert.equal(resolveConfig({ storage_key: null }).storage_key, "");
 });
 
 test("normalizeEntityPrefix produces valid entity prefixes", () => {

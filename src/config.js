@@ -76,6 +76,7 @@ export function resolveConfig(config) {
     title: typeof cfg.title === "string" ? cfg.title.trim() : "",
     icon: typeof cfg.icon === "string" ? cfg.icon.trim() : "",
     color: normalizeColor(cfg.color),
+    storage_key: typeof cfg.storage_key === "string" ? cfg.storage_key.trim() : "",
     language: normalizeLanguage(cfg.language),
     show_programs: cfg.show_programs !== false,
     show_durations: cfg.show_durations !== false,

@@ -21,6 +21,12 @@ Preset Secadora (color ámbar), color personalizado y editor visual:
 | --- | --- | --- |
 | ![Secadora](docs/preview-secadora.png) | ![Color personalizado](docs/preview-color.png) | ![Editor](docs/preview-editor.png) |
 
+Secciones plegables (el estado se recuerda por usuario en todos sus dispositivos):
+
+| Plegada (claro) | Plegada (oscuro) |
+| --- | --- |
+| ![Secciones plegadas](docs/preview-collapsed.png) | ![Secciones plegadas en tema oscuro](docs/preview-collapsed-dark.png) |
+
 ## Características
 
 - **Cabecera** con logo degradado, título, subtítulo `Programa · duración` y píldora de estado (En marcha, Programada, En pausa, Apagada, No disponible).
@@ -45,6 +51,7 @@ Preset Secadora (color ámbar), color personalizado y editor visual:
 - **Programación** dividida en dos bloques diferenciados:
   - **Programación mejores horas** (icono de billete): tiles `Hoy` y `Mañana`, que activan/desactivan sus `input_boolean` para que la automatización elija la mejor hora.
   - **Programación horaria** (icono de reloj): tile `Horaria` y tile **Hora de encendido**, con la hora en grande junto al icono, el texto `(para programación horaria)` debajo del título y apertura del diálogo nativo de Home Assistant (`hass-more-info`) para cambiar la hora de inicio del `input_datetime`.
+- **Secciones plegables con estado recordado por usuario**: pulsa la cabecera de **PROGRAMA**, **CONTROLES**, **PROGRAMACIÓN** o **CONSUMO** para plegarla o desplegarla (botón con chevron y `aria-expanded`). El estado se guarda al instante en el perfil de Home Assistant del usuario (`frontend/set_user_data` con la clave `appliance-card-sections:<clave>`) y en una caché de `localStorage` para aplicarlo sin parpadeo al recargar; se mantiene al cambiar de vista, al refrescar y entre el navegador y la app móvil. Orden de prioridad: último estado guardado por el usuario → `*_collapsed` de la configuración → desplegadas. Cada tarjeta usa por defecto su propia clave (derivada del preset y la entidad principal), así que plegar la lavadora no afecta al lavavajillas; usa el mismo `storage_key` en varias tarjetas si quieres que compartan el estado.
 - **Presets integrados**: `lavadora` (azul, `mdi:washing-machine`), `lavavajillas` (verde azulado, `mdi:dishwasher`) y `secadora` (ámbar, `mdi:tumble-dryer`), cada uno con sus entidades y color propios, más `custom` (Personalizado, violeta) para cualquier otro electrodoméstico.
 - **Color de acento configurable**: cada preset trae su color y se puede cambiar por cualquiera de los **12 colores** de la paleta (`color:` en YAML o selector de muestras en el editor) para que varios electrodomésticos no repitan color.
 - **Consumo**: métricas 2×2 (potencia, consumo diario, consumo mensual y ciclos del mes) con apertura del historial al pulsar.
@@ -187,6 +194,11 @@ Reglas del `<slug>`: se calcula a partir del texto de la opción en minúsculas,
 | `show_controls` | boolean | `true` | Muestra los tiles de enchufe y botón. |
 | `show_schedule` | boolean | `true` | Muestra la programación (Hoy / Mañana y Horaria / Hora de encendido). |
 | `show_energy` | boolean | `true` | Muestra las métricas de consumo. |
+| `programs_collapsed` | boolean | `false` | Si es `true`, la sección PROGRAMA empieza plegada (hasta que el usuario la despliegue). |
+| `controls_collapsed` | boolean | `false` | Si es `true`, la sección CONTROLES empieza plegada. |
+| `schedule_collapsed` | boolean | `false` | Si es `true`, la sección PROGRAMACIÓN empieza plegada. |
+| `energy_collapsed` | boolean | `false` | Si es `true`, la sección CONSUMO empieza plegada. |
+| `storage_key` | string | automático por tarjeta | Clave del estado recordado de secciones. Por defecto se deriva del preset y la entidad principal (`appliance-card-sections:<preset>:<entidad>`); si se indica, se usa `appliance-card-sections:<storage_key>` y varias tarjetas con la misma clave comparten plegado. |
 | `entities` | objeto | según preset | Sobrescribe cualquier entidad del preset. Un valor vacío (`""`) desactiva esa función. |
 
 ### Entidades
@@ -225,6 +237,7 @@ El editor visual permite configurar todo sin tocar YAML:
 - **Tipo de electrodoméstico**: al cambiar a `custom` se conservan las entidades resueltas actuales; al volver a un preset se restablecen sus valores.
 - **Apariencia**: título, icono, **color de acento** (12 muestras; la activa indica el color del preset si no hay override) e idioma (el editor se reconstruye al cambiar de idioma). Al cambiar a un preset con nombre se restablece su color.
 - **Secciones visibles**: interruptores para `show_programs`, `show_durations`, `show_controls`, `show_schedule` y `show_energy`.
+- **Secciones plegadas al abrir**: interruptores para `programs_collapsed`, `controls_collapsed`, `schedule_collapsed` y `energy_collapsed`, y campo **Clave de estado recordado** (`storage_key`) en Apariencia. Si editas un `*_collapsed`, se descarta solo la preferencia recordada de esa sección para que el nuevo valor por defecto se aplique de inmediato.
 - **Entidades**: grupos plegables (Principal, Programa y duraciones, Otros programas, Programación, Consumo y uso) con sugerencias del dominio, estado actual de la entidad, aviso si no existe y valor por defecto del preset.
 - **Otros programas**: grupo siempre disponible (cuando hay selector de programa) para añadir nuevos programas con sus duraciones; genera automáticamente `duracion_<slug>_min` y `duracion_<slug>_seg` con el patrón del electrodoméstico y avisa si el programa ya está configurado o el nombre está vacío.
 - **Crear desde un prefijo** (solo en Personalizado): rellena las entidades estándar a partir de un prefijo; conserva el botón SwitchBot si ya estaba asignado y propone título si está vacío.
@@ -232,6 +245,10 @@ El editor visual permite configurar todo sin tocar YAML:
 
 ## Cambios recientes
 
+- **v1.7.0**
+  - **Secciones plegables**: PROGRAMA, CONTROLES, PROGRAMACIÓN y CONSUMO se pliegan o despliegan pulsando su cabecera (botón con chevron y `aria-expanded`); al plegarse se oculta su contenido y el aviso de la cabecera cambia entre «Ocultar …» y «Mostrar …».
+  - **Estado recordado por usuario**: se guarda en los datos de frontend de Home Assistant (`frontend/get_user_data` / `frontend/set_user_data`) con caché en `localStorage`, así que se mantiene al cambiar de vista, refrescar y entre el navegador y la app móvil. Clave automática por tarjeta (`appliance-card-sections:<preset>:<entidad principal>`) o compartida con `storage_key`.
+  - Nuevas opciones `programs_collapsed`, `controls_collapsed`, `schedule_collapsed` y `energy_collapsed` (y sus interruptores en el editor) para elegir qué secciones empiezan plegadas; `getCardSize()` tiene en cuenta las secciones plegadas.
 - **v1.6.0**
   - Nuevo preset **Secadora** (`preset: secadora`) con entidades `*.secadora`, icono `mdi:tumble-dryer` y color ámbar por defecto; aparece entre Lavadora, Lavavajillas y Personalizado.
   - Grupo **Otros programas** siempre visible en el editor (justo después de Programa y duraciones) con un formulario **Añadir programa** que crea `duracion_<slug>_min` y `duracion_<slug>_seg` con el patrón del electrodoméstico, valida duplicados y aplica la misma regla de slug que las opciones del selector.

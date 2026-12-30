@@ -8,6 +8,7 @@ Tarjeta de Home Assistant para **controlar y monitorizar lavadora, lavavajillas 
 
 ## Incluye
 
+- **Secciones plegables con estado recordado por usuario**: pulsa la cabecera de PROGRAMA, CONTROLES, PROGRAMACIÓN o CONSUMO para plegarla o desplegarla. El estado se guarda en el perfil de Home Assistant del usuario y en una caché local, y se mantiene al cambiar de vista, al refrescar y entre el navegador y la app móvil. Cada tarjeta recuerda su propio estado (o compártelo con `storage_key`) y puedes elegir qué secciones empiezan plegadas con `programs_collapsed`, `controls_collapsed`, `schedule_collapsed` y `energy_collapsed`.
 - Gauge central informativo (no abre entidades): cuenta atrás restante y hora de fin cuando el temporizador está en marcha, `0h 00m` cuando está apagada o sin temporizador, estado programado (Hoy / Mañana / Horas) y estado no disponible.
 - Selector de programa con la duración de cada uno y **píldora «Editar»** que abre un editor de duraciones integrado (`− / +` y edición numérica, Guardar / Cancelar). Solo escribe las entidades modificadas.
 - Sección **Controles**: enchufe con potencia instantánea y **botón SwitchBot opcional** que se ilumina al pulsarlo; ambos ocupan todo el ancho, con el botón debajo del enchufe.

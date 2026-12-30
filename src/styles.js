@@ -230,10 +230,28 @@ export const CARD_CSS = `
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     min-height: 28px;
     margin-bottom: 8px;
   }
+  .section-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 28px;
+    margin: -2px -4px -2px -6px;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    text-align: left;
+    transition: background .2s, color .2s;
+  }
+  .section-toggle:hover { background: var(--ac-fill); }
+  .section-toggle:active { background: var(--ac-fill-strong); }
+  .section-toggle:focus-visible { outline-offset: 0; }
   .section-title {
     margin: 0;
     font-size: 11px;
@@ -241,7 +259,23 @@ export const CARD_CSS = `
     letter-spacing: .09em;
     text-transform: uppercase;
     color: var(--ac-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+  .section-btn {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    color: var(--ac-muted);
+    --mdc-icon-size: 18px;
+    transition: color .2s, background .2s;
+  }
+  .section-toggle:hover .section-btn { color: var(--ac-text); }
+  .section.collapsed .section-head { margin-bottom: 0; }
   .edit-pill {
     display: inline-flex;
     align-items: center;
@@ -726,6 +760,10 @@ export const EDITOR_CSS = `
 .section-desc {
   margin: -2px 4px 10px; font-size: 12px; line-height: 1.45;
   color: var(--secondary-text-color, #727272);
+}
+.sub-title {
+  margin: 16px 0 8px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--secondary-text-color, #727272);
 }
 .field { display: flex; flex-direction: column; gap: 5px; margin: 0 0 14px; }
 .field:last-child { margin-bottom: 0; }

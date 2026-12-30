@@ -41,6 +41,8 @@ const ICONS = [
   "calendar-month-outline",
   "counter",
   "chevron-right",
+  "chevron-up",
+  "chevron-down",
   "cash-multiple",
   "auto-fix",
   // Harness extras

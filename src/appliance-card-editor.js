@@ -29,6 +29,12 @@ const TOGGLE_DEFS = [
   ["show_schedule", "editor_show_schedule"],
   ["show_energy", "editor_show_energy"],
 ];
+const COLLAPSE_DEFS = [
+  ["programs_collapsed", "editor_show_programs"],
+  ["controls_collapsed", "editor_show_controls"],
+  ["schedule_collapsed", "editor_show_schedule"],
+  ["energy_collapsed", "editor_show_energy"],
+];
 
 function stateLabel(lang, state) {
   const key = `state_${String(state ?? "").toLowerCase()}`;
@@ -200,6 +206,11 @@ class ApplianceCardEditor extends HTMLElement {
           <span class="field-label">${escapeHtml(L("editor_language"))}</span>
           <select class="text-input" data-prop="language">${languageOptions}</select>
         </label>
+        <label class="field">
+          <span class="field-label">${escapeHtml(L("editor_storage_key"))}</span>
+          <input class="text-input" type="text" data-prop="storage_key" placeholder="${escapeHtml(L("editor_storage_key_placeholder"))}" autocomplete="off" spellcheck="false" />
+          <span class="field-help">${escapeHtml(L("editor_storage_key_helper"))}</span>
+        </label>
       </section>`;
 
     const toggles = TOGGLE_DEFS.map(
@@ -210,12 +221,23 @@ class ApplianceCardEditor extends HTMLElement {
           <span class="switch" aria-hidden="true"></span>
         </label>`
     ).join("");
+    const collapseToggles = COLLAPSE_DEFS.map(
+      ([prop, key]) => `
+        <label class="mode-row">
+          <span class="mode-text"><span class="mode-name">${escapeHtml(L(key))}</span></span>
+          <input type="checkbox" data-collapse="${prop}" />
+          <span class="switch" aria-hidden="true"></span>
+        </label>`
+    ).join("");
 
     const sectionsSection = `
       <section>
         <h3 class="section-title">${escapeHtml(L("editor_sections"))}</h3>
         <div class="section-desc">${escapeHtml(L("editor_sections_desc"))}</div>
         <div class="checks">${toggles}</div>
+        <h4 class="sub-title">${escapeHtml(L("editor_collapsed_title"))}</h4>
+        <div class="section-desc">${escapeHtml(L("editor_collapsed_desc"))}</div>
+        <div class="checks">${collapseToggles}</div>
       </section>`;
 
     const extraFields = dynamicKeys
@@ -380,6 +402,8 @@ class ApplianceCardEditor extends HTMLElement {
       } else if (prop === "icon") {
         if (el !== active) el.value = current.icon;
         el.placeholder = meta.icon;
+      } else if (prop === "storage_key") {
+        if (el !== active) el.value = current.storage_key || "";
       }
     });
 
@@ -392,6 +416,12 @@ class ApplianceCardEditor extends HTMLElement {
 
     root.querySelectorAll("input[data-toggle]").forEach((el) => {
       el.checked = current[el.dataset.toggle] !== false;
+    });
+
+    const rawCfg =
+      this._config && typeof this._config === "object" ? this._config : {};
+    root.querySelectorAll("input[data-collapse]").forEach((el) => {
+      el.checked = rawCfg[el.dataset.collapse] === true;
     });
 
     root.querySelectorAll("input[data-entity-key]").forEach((el) => {
@@ -570,6 +600,16 @@ class ApplianceCardEditor extends HTMLElement {
       return;
     }
     if (!(target instanceof HTMLInputElement)) return;
+    if (target.dataset.collapse) {
+      const prop = target.dataset.collapse;
+      const checked = target.checked;
+      this._updateConfig((cfg) => {
+        if (checked) cfg[prop] = true;
+        else delete cfg[prop];
+      });
+      this._sync();
+      return;
+    }
     if (target.dataset.toggle) {
       const prop = target.dataset.toggle;
       const checked = target.checked;
@@ -735,6 +775,9 @@ class ApplianceCardEditor extends HTMLElement {
       } else if (prop === "language") {
         if (!value || value === "auto") delete cfg.language;
         else cfg.language = value;
+      } else if (prop === "storage_key") {
+        if (!value) delete cfg.storage_key;
+        else cfg.storage_key = value;
       }
     });
   }

@@ -11,6 +11,8 @@ import {
   PRESET_META,
   PRESETS,
   SAVED_NOTE_MS,
+  SECTION_KEYS,
+  SECTIONS_STORAGE_PREFIX,
   UNAVAILABLE_STATES,
 } from "./constants.js";
 import { resolveConfig } from "./config.js";
@@ -55,6 +57,11 @@ const STATUS_META = {
   unavailable: { tone: "red", key: "status_unavailable" },
 };
 
+/** Overrides en tiempo de ejecución del estado plegado (null = usar preferencia/configuración). */
+function emptySectionState() {
+  return Object.fromEntries(SECTION_KEYS.map((key) => [key, null]));
+}
+
 function hasEditableParts(row) {
   return ["min", "seg"].some((part) => {
     const info = row[part];
@@ -86,6 +93,16 @@ class ApplianceCard extends HTMLElement {
     this._botonFlash = false;
     this._botonTimer = null;
     this._ticker = null;
+
+    // Collapsible sections: runtime overrides + remembered per-user state
+    this._configured = false;
+    this._sectionOpen = emptySectionState();
+    this._sectionPrefs = null;
+    this._prefsKey = null;
+    this._prefsLoaded = false;
+    this._prefsLoading = false;
+    this._prefsToken = 0;
+    this._prefsCleared = {};
 
     // Duration editor overlay state
     this._editing = false;
@@ -170,19 +187,32 @@ class ApplianceCard extends HTMLElement {
       throw new Error("'entities' must be an object mapping roles to entity IDs.");
     }
 
-    this._config = JSON.parse(JSON.stringify(config));
+    const previous = this._config || {};
+    const next = JSON.parse(JSON.stringify(config));
+    const cleared = [];
+    if (this._configured) {
+      for (const key of SECTION_KEYS) {
+        const flag = `${key}_collapsed`;
+        if ((previous[flag] === true) !== (next[flag] === true)) cleared.push(key);
+      }
+    }
+    this._config = next;
+    this._configured = true;
     this._renderedSignature = null;
     this._editing = false;
     this._saving = false;
     this._editError = null;
     this._editRows = null;
     this._draft = {};
+    this._sectionOpen = emptySectionState();
+    this._initSectionPrefs(cleared);
     this._render();
   }
 
   set hass(hass) {
     this._hass = hass;
     this._reconcilePending();
+    this._ensureSectionPrefs();
     // While the duration editor is open the card keeps its DOM untouched so
     // typing / focus is never lost; closing the overlay renders fresh data.
     if (this._editing) return;
@@ -197,20 +227,21 @@ class ApplianceCard extends HTMLElement {
     const resolved = resolveConfig(this._config);
     const e = resolved.entities;
     let size = 6;
-    if (resolved.show_programs) size += 2;
-    if (resolved.show_controls && (e.power || e.boton)) size += 2;
-    if (
+    const add = (key, visible) => {
+      if (visible) size += this._isSectionOpen(key) ? 2 : 1;
+    };
+    add("programs", resolved.show_programs);
+    add("controls", resolved.show_controls && Boolean(e.power || e.boton));
+    add(
+      "schedule",
       resolved.show_schedule &&
-      (e.auto_hoy || e.auto_manana || e.auto_horas || e.hora)
-    ) {
-      size += 2;
-    }
-    if (
+        Boolean(e.auto_hoy || e.auto_manana || e.auto_horas || e.hora)
+    );
+    add(
+      "energy",
       resolved.show_energy &&
-      (e.potencia || e.consumo_hoy || e.consumo_mes || e.ciclos_mes)
-    ) {
-      size += 2;
-    }
+        Boolean(e.potencia || e.consumo_hoy || e.consumo_mes || e.ciclos_mes)
+    );
     return size;
   }
 
@@ -248,6 +279,225 @@ class ApplianceCard extends HTMLElement {
         composed: true,
       })
     );
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Collapsible sections + remembered state                                */
+  /* ---------------------------------------------------------------------- */
+
+  /**
+   * ¿Está desplegada una sección? Prioridad: override en tiempo de ejecución
+   * (último clic) → preferencia recordada del usuario → `<sección>_collapsed`
+   * de la configuración → desplegada.
+   */
+  _isSectionOpen(key) {
+    const override = this._sectionOpen[key];
+    if (override !== null && override !== undefined) return override;
+    const stored = this._sectionPrefs?.[key];
+    if (typeof stored === "boolean") return stored;
+    return this._config[`${key}_collapsed`] !== true;
+  }
+
+  /**
+   * Clave de datos de usuario / localStorage. Si no se indica `storage_key`,
+   * cada tarjeta usa una clave propia derivada de su preset y entidad
+   * principal para que varios electrodomésticos no compartan estado.
+   */
+  _storageKey() {
+    const raw =
+      typeof this._config.storage_key === "string"
+        ? this._config.storage_key.trim()
+        : "";
+    if (raw) return `${SECTIONS_STORAGE_PREFIX}:${raw}`;
+    const resolved = this._resolved();
+    const anchor =
+      resolved.entities.power ||
+      resolved.entities.programa ||
+      resolved.entities.timer ||
+      resolved.title ||
+      "default";
+    return `${SECTIONS_STORAGE_PREFIX}:${resolved.preset}:${anchor}`;
+  }
+
+  /** Deja solo secciones conocidas con valores booleanos; desenvuelve `{ value }`. */
+  _normalizeSectionPrefs(raw) {
+    let source = raw;
+    if (
+      source &&
+      typeof source === "object" &&
+      !Array.isArray(source) &&
+      "value" in source
+    ) {
+      source = source.value;
+    }
+    if (!source || typeof source !== "object" || Array.isArray(source)) {
+      return null;
+    }
+    const out = {};
+    let count = 0;
+    for (const key of SECTION_KEYS) {
+      if (typeof source[key] === "boolean") {
+        out[key] = source[key];
+        count += 1;
+      }
+    }
+    return count ? out : null;
+  }
+
+  _readLocalPrefs(key) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw ? this._normalizeSectionPrefs(JSON.parse(raw)) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  _writeLocalPrefs(key, prefs) {
+    try {
+      if (prefs) window.localStorage.setItem(key, JSON.stringify(prefs));
+      else window.localStorage.removeItem(key);
+    } catch {
+      /* almacenamiento no disponible (modo privado, webviews, ...) */
+    }
+  }
+
+  /** Guarda en local al instante y replica en el perfil de Home Assistant del usuario. */
+  _pushUserData(key, prefs) {
+    this._writeLocalPrefs(key, prefs);
+    const hass = this._hass;
+    if (!hass || typeof hass.callWS !== "function") return;
+    Promise.resolve()
+      .then(() =>
+        hass.callWS({ type: "frontend/set_user_data", key, value: prefs })
+      )
+      .catch((err) => {
+        console.warn("Appliance Card: could not save section state", err);
+      });
+  }
+
+  /**
+   * Sincroniza la clave recordada con la configuración actual. Si cambia
+   * `<sección>_collapsed`, se descarta solo la preferencia recordada de esa
+   * sección para que el nuevo valor por defecto se aplique de inmediato.
+   */
+  _initSectionPrefs(cleared = []) {
+    const key = this._storageKey();
+    if (this._prefsKey !== key) {
+      this._prefsKey = key;
+      this._prefsLoaded = false;
+      this._prefsLoading = false;
+      this._prefsToken += 1;
+      this._prefsCleared = {};
+      this._sectionPrefs = this._readLocalPrefs(key);
+    }
+    let changed = false;
+    for (const section of cleared) {
+      this._prefsCleared[section] = true;
+      if (this._sectionPrefs && section in this._sectionPrefs) {
+        delete this._sectionPrefs[section];
+        changed = true;
+      }
+    }
+    if (changed) {
+      if (!Object.keys(this._sectionPrefs).length) this._sectionPrefs = null;
+      this._pushUserData(key, this._sectionPrefs);
+    }
+  }
+
+  /**
+   * Carga el estado recordado una vez por clave: primero la caché local
+   * (ya aplicada en setConfig) y después el perfil de Home Assistant
+   * (`frontend/get_user_data`), para que siga al usuario entre dispositivos.
+   */
+  _ensureSectionPrefs() {
+    const hass = this._hass;
+    if (!hass) return;
+    const key = this._storageKey();
+    if (this._prefsKey !== key) this._initSectionPrefs();
+    if (this._prefsLoaded || this._prefsLoading) return;
+    if (typeof hass.callWS !== "function") {
+      this._prefsLoaded = true;
+      return;
+    }
+    this._prefsLoading = true;
+    const token = ++this._prefsToken;
+    Promise.resolve()
+      .then(() => hass.callWS({ type: "frontend/get_user_data", key }))
+      .then((response) => {
+        if (this._prefsKey !== key || this._prefsToken !== token) return;
+        this._prefsLoading = false;
+        this._prefsLoaded = true;
+        const serverPrefs = this._normalizeSectionPrefs(response);
+        if (serverPrefs) {
+          const rawJson = JSON.stringify(serverPrefs);
+          for (const section of Object.keys(this._prefsCleared)) {
+            delete serverPrefs[section];
+          }
+          const normalized = Object.keys(serverPrefs).length
+            ? serverPrefs
+            : null;
+          if (JSON.stringify(normalized) !== JSON.stringify(this._sectionPrefs)) {
+            this._sectionPrefs = normalized;
+            this._writeLocalPrefs(key, normalized);
+          }
+          // Si la configuración descartó alguna sección, mantenemos el perfil al día.
+          if (normalized === null || JSON.stringify(normalized) !== rawJson) {
+            this._pushUserData(key, normalized);
+          }
+        } else if (this._sectionPrefs) {
+          // Primer uso en este perfil: sembramos el perfil con la caché local.
+          this._pushUserData(key, this._sectionPrefs);
+        }
+        this._renderIfChanged();
+      })
+      .catch((err) => {
+        if (this._prefsKey !== key || this._prefsToken !== token) return;
+        this._prefsLoading = false;
+        this._prefsLoaded = true;
+        console.warn("Appliance Card: could not load section state", err);
+        this._renderIfChanged();
+      });
+  }
+
+  /** Mapa efectivo desplegada/plegada de todas las secciones, listo para persistir. */
+  _effectiveSectionPrefs() {
+    const out = {};
+    for (const key of SECTION_KEYS) out[key] = this._isSectionOpen(key);
+    return out;
+  }
+
+  _toggleSection(key) {
+    if (!SECTION_KEYS.includes(key)) return;
+    if (this._prefsKey !== this._storageKey()) this._initSectionPrefs();
+    this._sectionOpen[key] = !this._isSectionOpen(key);
+    const prefs = this._effectiveSectionPrefs();
+    this._sectionPrefs = prefs;
+    // Un clic explícito gana frente a una lectura del perfil aún en curso.
+    this._prefsToken += 1;
+    this._prefsLoading = false;
+    this._prefsLoaded = true;
+    this._pushUserData(this._prefsKey || this._storageKey(), prefs);
+    this._render();
+    const btn = this.shadowRoot.querySelector(
+      `[data-action="toggle-section"][data-section="${cssEscape(key)}"]`
+    );
+    if (btn) btn.focus({ preventScroll: true });
+  }
+
+  /** Cabecera plegable de sección: título + chevron; `extra` admite acciones a la derecha. */
+  _sectionHeadHTML(key, title, lang, extra = "") {
+    const open = this._isSectionOpen(key);
+    const label = t(lang, open ? "section_hide" : "section_show", {
+      name: title,
+    });
+    return `<div class="section-head">
+      <button type="button" class="section-toggle" data-action="toggle-section" data-section="${esc(key)}" aria-expanded="${open}" title="${esc(label)}" aria-label="${esc(label)}">
+        <span class="section-title">${esc(title)}</span>
+        <span class="section-btn" aria-hidden="true"><ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></span>
+      </button>
+      ${extra}
+    </div>`;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -385,6 +635,10 @@ class ApplianceCard extends HTMLElement {
       this._saving,
       this._editError,
       this._draft,
+      this._sectionOpen,
+      this._sectionPrefs,
+      this._prefsKey,
+      this._prefsLoaded,
       pending,
       this._entitySignature(resolved.entities),
     ]);
@@ -414,6 +668,7 @@ class ApplianceCard extends HTMLElement {
     this._renderedSignature = hass ? this._signature() : null;
     const body = hass ? this._cardHTML() : "";
     this.shadowRoot.innerHTML = `<style>${CARD_CSS}</style>${body}`;
+    this._ensureSectionPrefs();
   }
 
   /* ---------------------------------------------------------------------- */
@@ -577,8 +832,19 @@ class ApplianceCard extends HTMLElement {
     if (!resolved.show_programs) return "";
     if (!choices.length && !rows.length) return "";
 
-    const canEdit = resolved.show_durations && editableRows.length > 0 && !editing;
+    const open = this._isSectionOpen("programs");
+    const title = t(lang, "section_program");
+    const canEdit =
+      open && resolved.show_durations && editableRows.length > 0 && !editing;
     const tFn = (key) => t(lang, key);
+
+    const editPill = canEdit
+      ? `<button type="button" class="edit-pill" data-action="open-edit" title="${esc(tFn("edit_durations_title"))}" aria-label="${esc(tFn("edit_durations_title"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon><span>${esc(tFn("edit"))}</span></button>`
+      : "";
+    const head = this._sectionHeadHTML("programs", title, lang, editPill);
+    if (!open) {
+      return `<section class="section section-programs collapsed">${head}</section>`;
+    }
 
     let segmentsHtml = "";
     if (choices.length) {
@@ -600,15 +866,8 @@ class ApplianceCard extends HTMLElement {
         .join("")}</div>`;
     }
 
-    const editPill = canEdit
-      ? `<button type="button" class="edit-pill" data-action="open-edit" title="${esc(tFn("edit_durations_title"))}" aria-label="${esc(tFn("edit_durations_title"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon><span>${esc(tFn("edit"))}</span></button>`
-      : "";
-
-    return `<section class="section">
-      <div class="section-head">
-        <h2 class="section-title">${esc(tFn("section_program"))}</h2>
-        ${editPill}
-      </div>
+    return `<section class="section section-programs">
+      ${head}
       ${segmentsHtml}
     </section>`;
   }
@@ -619,6 +878,16 @@ class ApplianceCard extends HTMLElement {
     const powerEntity = e.power || "";
     const botonEntity = e.boton || "";
     if (!powerEntity && !botonEntity) return "";
+
+    const open = this._isSectionOpen("controls");
+    const head = this._sectionHeadHTML(
+      "controls",
+      t(lang, "section_controls"),
+      lang
+    );
+    if (!open) {
+      return `<section class="section section-controls collapsed">${head}</section>`;
+    }
 
     let powerHtml = "";
     if (powerEntity) {
@@ -683,10 +952,8 @@ class ApplianceCard extends HTMLElement {
     if (!powerHtml && !botonHtml) return "";
     // Sección propia: el enchufe y el botón son controles manuales, no parte del programa.
     // Ambos ocupan siempre el ancho completo y se apilan en vertical.
-    return `<section class="section">
-      <div class="section-head">
-        <h2 class="section-title">${esc(t(lang, "section_controls"))}</h2>
-      </div>
+    return `<section class="section section-controls">
+      ${head}
       <div class="controls">${powerHtml}${botonHtml}</div>
     </section>`;
   }
@@ -697,6 +964,16 @@ class ApplianceCard extends HTMLElement {
     const modes = view.schedule.filter((item) => Boolean(item.entity));
     const hasHora = Boolean(e.hora);
     if (!modes.length && !hasHora) return "";
+
+    const open = this._isSectionOpen("schedule");
+    const head = this._sectionHeadHTML(
+      "schedule",
+      t(lang, "section_schedule"),
+      lang
+    );
+    if (!open) {
+      return `<section class="section section-schedule collapsed">${head}</section>`;
+    }
 
     const tile = (item) => {
       const pending = this._pending[item.key];
@@ -753,10 +1030,8 @@ class ApplianceCard extends HTMLElement {
     const bestBlock = block("best", "mdi:cash-multiple", "schedule_best", bestTiles);
     const timeBlock = block("time", "mdi:calendar-clock", "schedule_time", timeTiles);
 
-    return `<section class="section">
-      <div class="section-head">
-        <h2 class="section-title">${esc(t(lang, "section_schedule"))}</h2>
-      </div>
+    return `<section class="section section-schedule">
+      ${head}
       ${bestBlock}${timeBlock}
     </section>`;
   }
@@ -766,6 +1041,16 @@ class ApplianceCard extends HTMLElement {
     const e = resolved.entities;
     const metrics = ENERGY_METRICS.filter((def) => Boolean(e[def.key]));
     if (!metrics.length) return "";
+
+    const open = this._isSectionOpen("energy");
+    const head = this._sectionHeadHTML(
+      "energy",
+      t(lang, "section_energy"),
+      lang
+    );
+    if (!open) {
+      return `<section class="section section-energy collapsed">${head}</section>`;
+    }
 
     const tiles = metrics
       .map((def) => {
@@ -793,10 +1078,8 @@ class ApplianceCard extends HTMLElement {
       })
       .join("");
 
-    return `<section class="section">
-      <div class="section-head">
-        <h2 class="section-title">${esc(t(lang, "section_energy"))}</h2>
-      </div>
+    return `<section class="section section-energy">
+      ${head}
       <div class="metrics">${tiles}</div>
     </section>`;
   }
@@ -1149,6 +1432,9 @@ class ApplianceCard extends HTMLElement {
         break;
       case "select-program":
         this._selectProgram(target.dataset.option);
+        break;
+      case "toggle-section":
+        this._toggleSection(target.dataset.section);
         break;
       case "open-edit":
         this._openEdit();
