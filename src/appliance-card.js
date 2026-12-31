@@ -512,24 +512,149 @@ class ApplianceCard extends HTMLElement {
     this._pushUserData(this._prefsKey || this._storageKey(), prefs);
     this._render();
     const btn = this.shadowRoot.querySelector(
-      `[data-action="toggle-section"][data-section="${cssEscape(key)}"]`
+      `.section-btn[data-section="${cssEscape(key)}"]`
     );
     if (btn) btn.focus({ preventScroll: true });
   }
 
-  /** Cabecera plegable de sección: título + chevron; `extra` admite acciones a la derecha. */
-  _sectionHeadHTML(key, title, lang, extra = "") {
+  /** Píldora informativa que se muestra en la cabecera de una sección plegada. */
+  _countChip(tone, icon, text) {
+    return `<span class="count-chip ${tone}"><ha-icon icon="${esc(icon)}"></ha-icon><span class="count-chip-text">${esc(text)}</span></span>`;
+  }
+
+  /**
+   * Cabecera plegable: título a la izquierda; a la derecha, en este orden, la
+   * píldora de resumen (solo plegada), acciones extra (p. ej. Editar) y el
+   * botón chevron, con el mismo diseño que Ecowater Card / Air Purifier Card.
+   * Toda la fila es pulsable (data-action en el contenedor); el botón interno
+   * aporta foco por teclado y aria-expanded.
+   */
+  _sectionHeadHTML(key, title, lang, { summary = "", extra = "" } = {}) {
     const open = this._isSectionOpen(key);
     const label = t(lang, open ? "section_hide" : "section_show", {
       name: title,
     });
-    return `<div class="section-head">
-      <button type="button" class="section-toggle" data-action="toggle-section" data-section="${esc(key)}" aria-expanded="${open}" title="${esc(label)}" aria-label="${esc(label)}">
-        <span class="section-title">${esc(title)}</span>
-        <span class="section-btn" aria-hidden="true"><ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></span>
-      </button>
-      ${extra}
+    return `<div class="section-head" data-action="toggle-section" data-section="${esc(key)}">
+      <span class="section-title">${esc(title)}</span>
+      <span class="section-actions">
+        ${summary}
+        ${extra}
+        <button type="button" class="section-btn" data-section="${esc(key)}" aria-expanded="${open}" title="${esc(label)}" aria-label="${esc(label)}"><ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button>
+      </span>
     </div>`;
+  }
+
+  _programsSummaryChip(view) {
+    if (!view.program) return "";
+    const dur =
+      view.currentDuration !== null
+        ? ` · ${formatDurationLong(view.currentDuration)}`
+        : "";
+    return this._countChip(
+      "tone-accent",
+      "mdi:tune-variant",
+      `${view.program}${dur}`
+    );
+  }
+
+  _controlsSummaryChip(view, resolved, lang) {
+    const e = resolved.entities;
+    if (e.power) {
+      const pending = this._pending.power;
+      if (pending) {
+        return this._countChip(
+          "tone-amber",
+          "mdi:power-plug",
+          t(lang, pending.value ? "plug_turning_on" : "plug_turning_off")
+        );
+      }
+      if (!view.power.available) {
+        return view.power.unavailable
+          ? this._countChip("tone-red", "mdi:power-plug", t(lang, "state_unavailable"))
+          : this._countChip("tone-grey", "mdi:power-plug", t(lang, "plug_off"));
+      }
+      if (!view.power.on) {
+        return this._countChip("tone-grey", "mdi:power-plug", t(lang, "plug_off"));
+      }
+      let text = t(lang, "plug_on");
+      if (e.potencia) {
+        const pSt = this._state(e.potencia);
+        if (pSt && !isUnavailable(pSt)) {
+          const watts = toFinite(pSt.state);
+          if (watts !== null) {
+            const unit = pSt.attributes?.unit_of_measurement || "W";
+            text += ` · ${formatNumber(watts, lang)} ${unit}`;
+          }
+        }
+      }
+      return this._countChip("tone-green", "mdi:power-plug", text);
+    }
+    if (e.boton) {
+      const st = this._state(e.boton);
+      const available = Boolean(st) && !isUnavailable(st);
+      if (this._botonFlash) {
+        return this._countChip(
+          "tone-accent",
+          "mdi:gesture-tap-button",
+          t(lang, "boton_pressing")
+        );
+      }
+      if (!available) {
+        return this._countChip(
+          "tone-red",
+          "mdi:gesture-tap-button",
+          t(lang, "state_unavailable")
+        );
+      }
+      return this._countChip(
+        "tone-accent",
+        "mdi:gesture-tap-button",
+        t(lang, "boton")
+      );
+    }
+    return "";
+  }
+
+  _scheduleSummaryChip(view, lang) {
+    const tFn = (key, vars) => t(lang, key, vars);
+    const now = Date.now();
+    const text = view.activeSchedules
+      .map((item) => scheduleSegment(item, view, now, tFn))
+      .filter(Boolean)
+      .join(" · ");
+    if (!text) {
+      return this._countChip(
+        "tone-grey",
+        "mdi:calendar-clock",
+        t(lang, "schedule_none")
+      );
+    }
+    return this._countChip("tone-violet", "mdi:calendar-clock", text);
+  }
+
+  _energySummaryChip(resolved, lang) {
+    const e = resolved.entities;
+    // Prioriza el consumo de hoy (dato más representativo) frente a la potencia.
+    const order = ["consumo_hoy", "consumo_mes", "potencia", "ciclos_mes"];
+    for (const key of order) {
+      const def = ENERGY_METRICS.find((item) => item.key === key);
+      const entity = def ? e[def.key] : "";
+      if (!entity) continue;
+      const st = this._state(entity);
+      if (!st || UNAVAILABLE_STATES.has(st.state)) continue;
+      const num = toFinite(st.state);
+      if (num === null) continue;
+      const digits =
+        def.digits === "auto" ? {} : { digits: def.digits, minDigits: def.digits };
+      const formatted = formatNumber(num, lang, digits);
+      const unit = st.attributes?.unit_of_measurement ?? def.fallbackUnit ?? "";
+      return this._countChip(
+        "tone-cyan",
+        "mdi:flash",
+        `${t(lang, def.labelKey)} · ${formatted}${unit ? ` ${unit}` : ""}`
+      );
+    }
+    return this._countChip("tone-grey", "mdi:flash", "—");
   }
 
   /* ---------------------------------------------------------------------- */
@@ -873,7 +998,11 @@ class ApplianceCard extends HTMLElement {
     const editPill = canEdit
       ? `<button type="button" class="edit-pill" data-action="open-edit" title="${esc(tFn("edit_durations_title"))}" aria-label="${esc(tFn("edit_durations_title"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon><span>${esc(tFn("edit"))}</span></button>`
       : "";
-    const head = this._sectionHeadHTML("programs", title, lang, editPill);
+    const summary = open ? "" : this._programsSummaryChip(view);
+    const head = this._sectionHeadHTML("programs", title, lang, {
+      summary,
+      extra: editPill,
+    });
     if (!open) {
       return `<section class="section section-programs collapsed">${head}</section>`;
     }
@@ -912,10 +1041,12 @@ class ApplianceCard extends HTMLElement {
     if (!powerEntity && !botonEntity) return "";
 
     const open = this._isSectionOpen("controls");
+    const summary = open ? "" : this._controlsSummaryChip(view, resolved, lang);
     const head = this._sectionHeadHTML(
       "controls",
       t(lang, "section_controls"),
-      lang
+      lang,
+      { summary }
     );
     if (!open) {
       return `<section class="section section-controls collapsed">${head}</section>`;
@@ -998,10 +1129,12 @@ class ApplianceCard extends HTMLElement {
     if (!modes.length && !hasHora) return "";
 
     const open = this._isSectionOpen("schedule");
+    const summary = open ? "" : this._scheduleSummaryChip(view, lang);
     const head = this._sectionHeadHTML(
       "schedule",
       t(lang, "section_schedule"),
-      lang
+      lang,
+      { summary }
     );
     if (!open) {
       return `<section class="section section-schedule collapsed">${head}</section>`;
@@ -1075,10 +1208,12 @@ class ApplianceCard extends HTMLElement {
     if (!metrics.length) return "";
 
     const open = this._isSectionOpen("energy");
+    const summary = open ? "" : this._energySummaryChip(resolved, lang);
     const head = this._sectionHeadHTML(
       "energy",
       t(lang, "section_energy"),
-      lang
+      lang,
+      { summary }
     );
     if (!open) {
       return `<section class="section section-energy collapsed">${head}</section>`;

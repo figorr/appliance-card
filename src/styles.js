@@ -231,28 +231,12 @@ export const CARD_CSS = `
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 28px;
+    min-height: 30px;
     margin-bottom: 8px;
+    cursor: pointer;
   }
-  .section-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 28px;
-    margin: -2px -4px -2px -6px;
-    padding: 2px 6px;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    text-align: left;
-    transition: background .2s, color .2s;
-  }
-  .section-toggle:hover { background: var(--ac-fill); }
-  .section-toggle:active { background: var(--ac-fill-strong); }
-  .section-toggle:focus-visible { outline-offset: 0; }
   .section-title {
+    flex: none;
     margin: 0;
     font-size: 11px;
     font-weight: 700;
@@ -260,22 +244,66 @@ export const CARD_CSS = `
     text-transform: uppercase;
     color: var(--ac-muted);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .section-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
   }
   .section-btn {
     display: grid;
     place-items: center;
     flex: none;
-    width: 20px;
-    height: 20px;
-    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
     color: var(--ac-muted);
+    background: var(--ac-fill);
     --mdc-icon-size: 18px;
-    transition: color .2s, background .2s;
+    transition: background .2s, color .2s;
   }
-  .section-toggle:hover .section-btn { color: var(--ac-text); }
+  .section-head:hover .section-btn { background: var(--ac-fill-strong); color: var(--ac-text); }
   .section.collapsed .section-head { margin-bottom: 0; }
+
+  /* Píldoras de resumen en cabeceras plegadas ------------------------------ */
+  .count-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--ac-muted);
+    background: var(--ac-fill);
+  }
+  .count-chip ha-icon { flex: none; --mdc-icon-size: 12px; }
+  .count-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .count-chip.tone-green { --tone: var(--ac-green); }
+  .count-chip.tone-amber { --tone: var(--ac-amber); }
+  .count-chip.tone-red { --tone: var(--ac-red); }
+  .count-chip.tone-grey { --tone: var(--ac-grey); }
+  .count-chip.tone-violet { --tone: var(--ac-violet); }
+  .count-chip.tone-cyan { --tone: var(--ac-cyan); }
+  .count-chip.tone-accent { --tone: var(--accent); }
+  .count-chip.tone-green,
+  .count-chip.tone-amber,
+  .count-chip.tone-red,
+  .count-chip.tone-grey,
+  .count-chip.tone-violet,
+  .count-chip.tone-cyan,
+  .count-chip.tone-accent {
+    color: color-mix(in oklab, var(--tone) 74%, var(--ac-text));
+    background: color-mix(in srgb, var(--tone) 13%, transparent);
+  }
   .edit-pill {
     display: inline-flex;
     align-items: center;

@@ -31,6 +31,7 @@
   "fixed_time": "Fixed time",
   "schedule_best": "Best-hour scheduling",
   "schedule_time": "Time scheduling",
+  "schedule_none": "Not scheduled",
   "section_program": "Program",
   "section_controls": "Controls",
   "section_schedule": "Scheduling",
