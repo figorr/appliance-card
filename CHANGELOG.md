@@ -1,3 +1,10 @@
+# [1.9.0](https://github.com/figorr/appliance-card/compare/v1.8.0...v1.9.0) (2026-12-31)
+
+
+### Features
+
+* match Ecowater/Air Purifier collapsible headers with summary pills ([e34fe69](https://github.com/figorr/appliance-card/commit/e34fe69619a6dd027e04aaaa607d1f0f16419ee1))
+
 # [1.8.0](https://github.com/figorr/appliance-card/compare/v1.7.0...v1.8.0) (2026-12-30)
 
 
